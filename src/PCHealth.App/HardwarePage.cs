@@ -83,8 +83,14 @@ static class HardwarePage
             }
             content.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });                   // status + chevron
 
-            var badge = Badge(kind == "storage" ? "disk" : kind, out _);
-            badge.VerticalAlignment = VerticalAlignment.Center;
+            // Our own pixel icon for the kind of part (not vendor logos), on the accent tile
+            Badge(kind == "storage" ? "disk" : kind, out string label);
+            var badge = new Border
+            {
+                Background = Theme.P.NavSelected, CornerRadius = new CornerRadius(7), Width = 34, Height = 30,
+                HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center,
+                Child = PartIcon.Create(kind, 16, Ui.Accent), ToolTip = label,
+            };
             content.Children.Add(badge);
 
             var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
@@ -138,7 +144,7 @@ static class HardwarePage
             var row = new Grid();
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(level * 22) });
             row.ColumnDefinitions.Add(new ColumnDefinition());
-            if (level > 0) row.Children.Add(new TreeLines(guides, last));
+            if (level > 0) row.Children.Add(new TreeLines(guides, last, 22));
             FrameworkElement body;
             if (key is not null)
             {
@@ -170,15 +176,15 @@ static class HardwarePage
     /// The lines of the tree in front of a row: a vertical guide for every open branch above it, then this row's
     /// own elbow (├ or └). Drawn for the full row height so the rows join into one tree.
     /// </summary>
-    sealed class TreeLines(bool[] guides, bool last) : FrameworkElement
+    internal sealed class TreeLines(bool[] guides, bool last, double step) : FrameworkElement
     {
         protected override void OnRender(DrawingContext dc)
         {
             var pen = new Pen(Ui.Faint, 1);
             double h = ActualHeight, mid = Math.Round(h / 2) + 0.5;
             for (int i = 0; i < guides.Length; i++)
-                if (guides[i]) { double gx = i * 22 + 11.5; dc.DrawLine(pen, new Point(gx, 0), new Point(gx, h)); }
-            double x = guides.Length * 22 + 11.5;
+                if (guides[i]) { double gx = Math.Round(i * step + step / 2) + 0.5; dc.DrawLine(pen, new Point(gx, 0), new Point(gx, h)); }
+            double x = Math.Round(guides.Length * step + step / 2) + 0.5;
             dc.DrawLine(pen, new Point(x, 0), new Point(x, last ? mid : h));
             dc.DrawLine(pen, new Point(x, mid), new Point(x + 10, mid));
         }

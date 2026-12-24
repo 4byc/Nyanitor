@@ -253,8 +253,8 @@ public partial class MainWindow : Window
 
         Nav.Children.Clear();
         Nav.Children.Add(NavItem(Overview, Ui.Glyph("\uE80F"), L.T("Overview", "Ringkasan"), _page is Overview or Advice));
-        Nav.Children.Add(NavItem(HardwarePageKey, Ui.Glyph("\uE7F4"), "Hardware",
-            _page is HardwarePageKey or Live || _page.StartsWith(HwPrefix) || _page.StartsWith(ChartPrefix)));
+        Nav.Children.Add(NavItem(HardwarePageKey, Ui.Glyph("\uE7F4"), "Hardware", _page == HardwarePageKey));
+        if (!_compact) HardwareTree();
         // Checks: a line icon like the others, with a small dot in the worst status colour once there are results
         var checksIcon = new Grid { Width = 18, Height = 18 };
         checksIcon.Children.Add(Ui.Glyph("\uE9D5"));
@@ -264,10 +264,77 @@ public partial class MainWindow : Window
                 Width = 8, Height = 8, Fill = Ui.Color(worst), Stroke = Theme.P.SideBg, StrokeThickness = 1.5,
                 HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, -2, -1),
             });
-        Nav.Children.Add(NavItem(ChecksPageKey, checksIcon, L.T("Checks", "Pemeriksaan"), _page == ChecksPageKey || IsCheckPage));
+        Nav.Children.Add(NavItem(ChecksPageKey, checksIcon, L.T("Checks", "Pemeriksaan"), _page == ChecksPageKey || (_compact && IsCheckPage)));
+        var checks = Scanner.Checks.Select(c => c.Name).ToArray();
+        if (!_compact)
+            for (int i = 0; i < checks.Length; i++)
+            {
+                string name = checks[i];
+                Level? lv = _results.TryGetValue(name, out var res) && !_scanning ? res.Level : null;
+                var dot = new System.Windows.Shapes.Ellipse { Width = 8, Height = 8, Fill = lv is Level l ? Ui.Color(l) : Brushes.Transparent, Stroke = lv is null ? Ui.Faint : null, StrokeThickness = 1, VerticalAlignment = VerticalAlignment.Center };
+                Nav.Children.Add(TreeItem(name, dot, Scanner.Title(name), _page == name, [], i == checks.Length - 1));
+            }
+        // Hardware tree: the motherboard, the parts on it, then the live charts
+        if (_compact)
+            ((Button)Nav.Children[1]).Background = _page is HardwarePageKey or Live || _page.StartsWith(HwPrefix) || _page.StartsWith(ChartPrefix) ? Ui.NavSelected : Brushes.Transparent;
 
         NavBottom.Children.Clear();
         NavBottom.Children.Add(NavItem(SettingsPage, Ui.Glyph("\uE713"), L.T("Settings", "Pengaturan"), _page == SettingsPage));
+    }
+
+    /// <summary>Hardware in the sidebar, as a tree: Motherboard ▸ CPU, GPU, RAM, drives, network, Windows; then Live charts.</summary>
+    void HardwareTree()
+    {
+        string[] order = ["cpu", "gpu", "memory", "disk", "network", "os"];
+        var board = _hardware?.FirstOrDefault(h => h.Kind == "board");
+        var parts = (_hardware ?? []).Where(h => h.Kind != "board")
+            .OrderBy(h => Array.IndexOf(order, h.Kind) is var i && i >= 0 ? i : order.Length).ToList();
+        FrameworkElement Icon(string kind, bool sel) => PartIcon.Create(kind, 13, sel ? Ui.Accent : Ui.Muted);
+
+        if (board is not null)
+        {
+            Nav.Children.Add(TreeItem(HwPrefix + board.Key, Icon("board", _page == HwPrefix + board.Key), board.Title, _page == HwPrefix + board.Key, [], false));
+            for (int i = 0; i < parts.Count; i++)
+            {
+                string page = HwPrefix + parts[i].Key;
+                Nav.Children.Add(TreeItem(page, Icon(parts[i].Kind, _page == page), parts[i].Title, _page == page, [true], i == parts.Count - 1));
+            }
+        }
+        else
+            foreach (var p in parts)
+                Nav.Children.Add(TreeItem(HwPrefix + p.Key, Icon(p.Kind, _page == HwPrefix + p.Key), p.Title, _page == HwPrefix + p.Key, [], false));
+        bool live = _page == Live || _page.StartsWith(ChartPrefix);
+        var chartIcon = Ui.Glyph("\uE9D2", 13, live ? Ui.Accent : Ui.Muted);
+        Nav.Children.Add(TreeItem(Live, chartIcon, L.T("Live charts", "Grafik live"), live, [], true));
+    }
+
+    /// <summary>A smaller sidebar row inside a tree, with the tree lines drawn on its left.</summary>
+    FrameworkElement TreeItem(string page, FrameworkElement icon, string text, bool selected, bool[] guides, bool last)
+    {
+        const double step = 18;
+        var sp = new StackPanel { Orientation = Orientation.Horizontal };
+        icon.VerticalAlignment = VerticalAlignment.Center;
+        var box = new Grid { Width = 16 };
+        box.Children.Add(icon);
+        sp.Children.Add(box);
+        var label = Ui.T(text, 13, selected ? Ui.Accent : Ui.Muted, selected ? FontWeights.SemiBold : FontWeights.Normal, new Thickness(9, 0, 0, 0), wrap: false);
+        label.TextTrimming = TextTrimming.CharacterEllipsis;
+        sp.Children.Add(label);
+        var b = new Button
+        {
+            Style = (Style)FindResource("NavItem"), Content = sp, Padding = new Thickness(8, 5, 8, 5), Margin = new Thickness(0),
+            Background = selected ? Ui.NavSelected : Brushes.Transparent, HorizontalContentAlignment = HorizontalAlignment.Left,
+        };
+        System.Windows.Automation.AutomationProperties.SetName(b, text);
+        b.Click += (_, _) => Open(page);
+
+        var row = new Grid { Margin = new Thickness(9, 0, 0, 0) }; // tree hangs under the parent's icon
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength((guides.Length + 1) * step) });
+        row.ColumnDefinitions.Add(new ColumnDefinition());
+        row.Children.Add(new HardwarePage.TreeLines(guides, last, step));
+        Grid.SetColumn(b, 1);
+        row.Children.Add(b);
+        return row;
     }
 
     Button NavItem(string page, FrameworkElement icon, string text, bool selected)
