@@ -71,6 +71,7 @@ public static class MinidumpCheck
             bool recent = d.Time > DateTime.Now.AddDays(-30);
             var sec = new Section { Title = $"{d.Time:dd MMM yyyy HH:mm} · {BugCheck.Short(d.Code)}", Level = recent ? Level.Warn : null };
             sec.Add(L.T("Meaning", "Arti"), BugCheck.Describe(d.Code));
+            sec.Add(L.T("Microsoft docs", "Dokumentasi Microsoft"), BugCheck.DocsUrl(d.Code));
             sec.Add("File", Path.GetFileName(d.File));
             sec.Add("Parameter", string.Join("  ", d.Params.Select(p => $"0x{p:X}")));
             sec.Add(L.T("Uptime", "PC sudah nyala"), L.T($"{(int)d.Uptime.TotalHours} h {d.Uptime.Minutes} min", $"{(int)d.Uptime.TotalHours} jam {d.Uptime.Minutes} menit"));

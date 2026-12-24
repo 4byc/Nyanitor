@@ -33,7 +33,7 @@ A new theme is one more `Palette` in `Theme.cs` plus its name in `Prefs.Themes`.
 
 | Part | Holds |
 |---|---|
-| Sidebar (212 px, 64 px when the window is under 760 px wide) | Nya + name, Overview, a Hardware tree (Motherboard > CPU, GPU, Memory, Storage > drives, Network, Windows; Live charts), a Logs tree (Event Log, BSOD, Drivers, each with a status dot), Settings at the bottom. Narrow: icons only, no tree |
+| Sidebar (212 px, 64 px when the window is under 760 px wide) | Nya + name, Overview, a Hardware tree (Motherboard > CPU, GPU, Memory, Storage > drives, Network, Windows; Live charts), a Logs tree (Event Log, BSOD, Drivers, each with a status dot), a Tools tree (Drive speed, CPU stress test, Memory test), Settings at the bottom. Narrow: icons only, no tree |
 | Header | Back button (details only), page title, status pill, page tools (range picker), Scan again |
 | Notice bar | Yellow cards: no admin rights, PawnIO missing, sensor errors |
 | Page | Cards, 14 px apart |

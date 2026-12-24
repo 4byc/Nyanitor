@@ -85,12 +85,21 @@ public partial class App : Application
             Shot("1-overview", 1164, 841);
             Shot("2-wide", 1904, 1000);
             Shot("3-narrow", 640, 700);
-            foreach (var page in new[] { "Hardware", "hw:cpu", "hw:memory", "hw:gpu", "hw:board", "hw:os", "hw:network", "hw:disk0", "Checks", "Live", "chart:Temperature", "Temperature", "Storage", "Drivers", "Event Log", "BSOD", "Advice", "Settings" })
+            foreach (var page in new[] { "Hardware", "hw:cpu", "hw:memory", "hw:gpu", "hw:board", "hw:os", "hw:network", "hw:disk0", "hw:disk1", "Tools", "tool:speed", "tool:stress", "tool:memory", "Checks", "Live", "chart:Temperature", "Temperature", "Storage", "Drivers", "Event Log", "BSOD", "Advice", "Settings" })
             {
                 window.OpenForTest(page);
                 if (page == "Live") window.HoverForTest();
                 Shot("page-" + page.Replace(' ', '-').Replace(':', '-'), 1164, 841);
             }
+#if NOADMIN
+            window.ShowToolSamplesForTest();
+            foreach (var page in new[] { "hw:disk0", "tool:speed", "tool:stress", "Tools" })
+            {
+                window.OpenForTest(page);
+                Shot("sample-" + page.Replace(":", "-"), 1164, 841);
+            }
+            Shot("sample-narrow", 640, 700);
+#endif
             window.OpenForTest("Live");
             Shot("live-narrow", 640, 700);
             window.OpenForTest("Hardware");
@@ -110,7 +119,7 @@ public partial class App : Application
             // Switch theme while running, without saving the choice
             window.SetTheme(Theme.Name == "Classic" ? "Midnight" : "Classic", save: false);
             Shot("theme-Settings", 1164, 841);
-            foreach (var page in new[] { "Overview", "Hardware", "hw:cpu", "Live", "chart:Temperature", "Drivers" })
+            foreach (var page in new[] { "Overview", "Hardware", "hw:cpu", "hw:disk0", "Live", "chart:Temperature", "Drivers", "tool:stress", "tool:speed" })
             {
                 window.OpenForTest(page);
                 if (page == "Live") window.HoverForTest();

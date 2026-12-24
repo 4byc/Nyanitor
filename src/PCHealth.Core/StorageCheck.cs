@@ -8,23 +8,29 @@ public static class StorageCheck
     // Attributes that signal a problem when their value is > 0.
     // AtaId for SATA SSDs/HDDs (standard SMART IDs), Type for NVMe.
     record ErrorAttr(byte? AtaId, DiskInfoToolkit.Interop.Enums.SmartAttributeType? Type,
-                     string Label, string Hint, Level Severity);
+                     string Label, string Hint, Level Severity, DriveHealth.Counter? Counter = null);
 
     static ErrorAttr[] ErrorAttributes =>
     [
-        new(5,    null, "Reallocated sectors",    L.T("bad sectors that were replaced", "sektor rusak yang sudah diganti"),   Level.Warn),
-        new(196,  null, "Reallocation events",    L.T("sector replacement events", "kejadian penggantian sektor"),       Level.Warn),
-        new(197,  null, "Pending sectors",        L.T("unstable sectors", "sektor tidak stabil"),               Level.Bad),
-        new(198,  null, "Offline uncorrectable",  L.T("sectors with lost data", "sektor yang datanya hilang"),        Level.Bad),
-        new(187,  null, "Reported uncorrectable", L.T("read errors that could not be recovered", "error baca yang gagal dipulihkan"),  Level.Bad),
-        new(171,  null, "Program fail",           L.T("NAND write failures", "gagal tulis NAND"),                  Level.Warn),
-        new(172,  null, "Erase fail",             L.T("NAND erase failures", "gagal hapus NAND"),                  Level.Warn),
+        new(5,    null, "Reallocated sectors",    L.T("bad sectors that were replaced", "sektor rusak yang sudah diganti"),   Level.Warn, DriveHealth.Counter.Reallocated),
+        new(196,  null, "Reallocation events",    L.T("sector replacement events", "kejadian penggantian sektor"),       Level.Warn, DriveHealth.Counter.ReallocationEvents),
+        new(197,  null, "Pending sectors",        L.T("unstable sectors", "sektor tidak stabil"),               Level.Bad, DriveHealth.Counter.Pending),
+        new(198,  null, "Offline uncorrectable",  L.T("sectors with lost data", "sektor yang datanya hilang"),        Level.Bad, DriveHealth.Counter.Offline),
+        new(187,  null, "Reported uncorrectable", L.T("read errors that could not be recovered", "error baca yang gagal dipulihkan"),  Level.Bad, DriveHealth.Counter.Uncorrectable),
+        new(171,  null, "Program fail",           L.T("NAND write failures", "gagal tulis NAND"),                  Level.Warn, DriveHealth.Counter.ProgramFail),
+        new(172,  null, "Erase fail",             L.T("NAND erase failures", "gagal hapus NAND"),                  Level.Warn, DriveHealth.Counter.EraseFail),
         new(199,  null, L.T("CRC errors (cable)", "CRC errors (kabel)"),     L.T("usually a loose or bad SATA cable", "biasanya kabel SATA longgar/jelek"), Level.Warn),
         new(null, DiskInfoToolkit.Interop.Enums.SmartAttributeType.CriticalWarning,
-                  "Critical warning",       L.T("NVMe critical warning", "peringatan kritis NVMe"),     Level.Bad),
+                  "Critical warning",       L.T("NVMe critical warning", "peringatan kritis NVMe"),     Level.Bad, DriveHealth.Counter.CriticalWarning),
         new(null, DiskInfoToolkit.Interop.Enums.SmartAttributeType.MediaAndDataIntegrityErrors,
-                  "Media/integrity errors", L.T("NVMe data integrity errors", "error integritas data NVMe"), Level.Bad),
+                  "Media/integrity errors", L.T("NVMe data integrity errors", "error integritas data NVMe"), Level.Bad, DriveHealth.Counter.MediaErrors),
     ];
+
+    /// <summary>The drives from the last scan, for their pages (SMART table, health, history).</summary>
+    public static IReadOnlyList<DriveReport> Drives { get; private set; } = [];
+
+    /// <summary>Screenshot tests without admin rights: show sample drives instead of none.</summary>
+    public static void UseForTest(IReadOnlyList<DriveReport> drives) => Drives = drives;
 
     // Disk number → model, used by the event log to name disks
     static readonly Dictionary<int, string> Models = [];
@@ -54,8 +60,14 @@ public static class StorageCheck
             return r;
         }
 
+        var reports = new List<DriveReport>();
         foreach (var d in drives)
-            r.Sections.Add(CheckDrive(d, r));
+        {
+            var report = new DriveReport { Number = d.DriveNumber, Model = d.Model?.Trim() ?? "?", Kind = Kind(d) };
+            r.Sections.Add(CheckDrive(d, r, report));
+            reports.Add(report);
+        }
+        Drives = reports;
 
         if (History.Save() is string err) r.Notices.Add(err);
 
@@ -71,10 +83,12 @@ public static class StorageCheck
         return r;
     }
 
-    static Section CheckDrive(Storage d, CheckResult r)
+    static string Kind(Storage d) => d.IsNVMe ? "NVMe" : d.IsSSD ? "SSD SATA" : d.BusType == StorageBusType.BusTypeUsb ? "USB" : "HDD";
+
+    static Section CheckDrive(Storage d, CheckResult r, DriveReport report)
     {
         string model = d.Model?.Trim() ?? "?";
-        string kind = d.IsNVMe ? "NVMe" : d.IsSSD ? "SSD SATA" : d.BusType == StorageBusType.BusTypeUsb ? "USB" : "HDD";
+        string kind = Kind(d);
         var sec = new Section { Title = $"Disk {d.DriveNumber} · {kind} · {model}" };
         var findings = new List<Finding>();
         void Find(Level lv, string text) => findings.Add(new(lv, text));
@@ -114,7 +128,8 @@ public static class StorageCheck
             if (smart.HostWrites is ulong w && w > 0) sec.Add(L.T("Total written", "Total data ditulis"), Fmt.GiBytes(w));
             if (smart.HostReads is ulong rd && rd > 0) sec.Add(L.T("Total read", "Total data dibaca"), Fmt.GiBytes(rd));
 
-            CheckErrors(d, smart, sec, r, Find);
+            var counters = CheckErrors(d, smart, sec, r, Find);
+            Report(d, smart, counters, report);
         }
 
         // Capacity & free space per partition
@@ -144,8 +159,47 @@ public static class StorageCheck
         return sec;
     }
 
-    static void CheckErrors(Storage d, SmartInfo smart, Section sec, CheckResult r, Action<Level, string> find)
+    /// <summary>Fill the drive's page: the SMART table, the health score and the daily history.</summary>
+    static void Report(Storage d, SmartInfo smart, Dictionary<DriveHealth.Counter, ulong> counters, DriveReport rep)
     {
+        bool threshold = false;
+        foreach (var a in smart.SmartAttributes ?? [])
+        {
+            var s = a.Attribute;
+            string name = a.Info?.Name ?? $"Attribute {s.ID}";
+            if (d.IsNVMe)
+            {
+                rep.Smart.Add(new SmartRow(a.Info?.ID is byte id && id > 0 ? $"{id:X2}" : "–", name, null, null, null, s.RawValueULong));
+                continue;
+            }
+            ulong raw = s.RawValueULong & 0xFFFF_FFFF_FFFF;
+            // Threshold 0 means "never fails"; current at or below a real threshold = the drive itself says it's failing
+            bool failed = s.Threshold > 0 && s.CurrentValue > 0 && s.CurrentValue <= s.Threshold;
+            threshold |= failed;
+            rep.Smart.Add(new SmartRow($"{s.ID:X2}", name, s.CurrentValue, s.WorstValue, s.Threshold, raw, failed ? Level.Bad : null));
+        }
+
+        int? life = smart.Life is sbyte l && l >= 0 ? l : null;
+        rep.Health = DriveHealth.Score(life, counters, threshold);
+        rep.HealthNote = threshold ? L.T("An attribute reached the failure threshold set by the drive's maker.", "Ada atribut yang sudah mencapai batas gagal dari pembuat drive.")
+            : counters.Values.Any(v => v > 0) ? L.T("Lowered by the error counters below.", "Turun karena penghitung error di bawah.")
+            : life is not null ? L.T("Based on the wear the drive reports.", "Berdasarkan keausan yang dilaporkan drive.")
+            : L.T("No errors reported. Hard drives don't report wear, so this stays at 100 until errors appear.", "Tidak ada error. Hard disk tidak melaporkan keausan, jadi nilainya 100 sampai ada error.");
+        rep.Temperature = smart.Temperature is int t0 && t0 > 0 ? t0 : null;
+        rep.TemperatureWarning = smart.TemperatureWarning is int tw && tw > 0 ? tw : null;
+        rep.PowerOnHours = smart.MeasuredPowerOnHours > 0 ? smart.MeasuredPowerOnHours : smart.DetectedPowerOnHours;
+        rep.PowerCycles = smart.PowerOnCount;
+        rep.WrittenGB = smart.HostWrites is ulong w && w > 0 ? w : null;
+        rep.ReadGB = smart.HostReads is ulong rd && rd > 0 ? rd : null;
+
+        string key = DriveHealth.Key(rep.Model, d.SerialNumber);
+        rep.History = DriveHealth.Record(key, new DriveSnapshot(DateTime.Now, rep.Health, rep.Temperature, rep.WrittenGB, rep.PowerOnHours));
+        rep.Trend = DriveHealth.Trend(rep.History);
+    }
+
+    static Dictionary<DriveHealth.Counter, ulong> CheckErrors(Storage d, SmartInfo smart, Section sec, CheckResult r, Action<Level, string> find)
+    {
+        var counters = new Dictionary<DriveHealth.Counter, ulong>();
         var attrs = smart.SmartAttributes ?? [];
         string model = d.Model?.Trim() ?? "?";
 
@@ -160,6 +214,7 @@ public static class StorageCheck
 
             // ATA raw value = 6 bytes; NVMe is already a plain number
             ulong raw = d.IsNVMe ? a.Attribute.RawValueULong : a.Attribute.RawValueULong & 0xFFFF_FFFF_FFFF;
+            if (e.Counter is DriveHealth.Counter c) counters[c] = raw;
 
             // The history key must not depend on the language, so the old baseline keeps working
             string historyKey = e.AtaId == 199 ? "CRC errors (kabel)" : e.Label;
@@ -191,5 +246,6 @@ public static class StorageCheck
             else if (e.Severity == Level.Bad)
                 r.Action(Level.Bad, L.T($"Back up the data on {model} NOW. Some sectors can't be read.", $"Backup data di {model} SEKARANG — ada sektor yang gagal dibaca."));
         }
+        return counters;
     }
 }

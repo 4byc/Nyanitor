@@ -59,7 +59,7 @@ public partial class MainWindow : Window
         Render();
 
         KeyDown += (_, e) => { if (e.Key == Key.Escape && _page != Overview) Back_Click(this, e); };
-        Closed += (_, _) => _closed = true;
+        Closed += (_, _) => { _closed = true; StopTools(); };
         if (autoScan) Loaded += async (_, _) =>
         {
             _ = MonitorLoopAsync(int.MaxValue);
@@ -106,7 +106,7 @@ public partial class MainWindow : Window
     }
 
     void Back_Click(object sender, RoutedEventArgs e) =>
-        Open(_page.StartsWith(ChartPrefix) ? Live : _page.StartsWith(HwPrefix) ? HardwarePageKey : IsCheckPage ? ChecksPageKey : Overview);
+        Open(_page.StartsWith(ChartPrefix) ? Live : _page.StartsWith(HwPrefix) ? HardwarePageKey : IsCheckPage ? ChecksPageKey : IsToolPage ? ToolsPage : Overview);
 
     bool IsCheckPage => Scanner.Checks.Any(c => c.Name == _page);
 
@@ -295,6 +295,9 @@ public partial class MainWindow : Window
                 var dot = new System.Windows.Shapes.Ellipse { Width = 8, Height = 8, Fill = lv is Level l ? Ui.Color(l) : Brushes.Transparent, Stroke = lv is null ? Ui.Faint : null, StrokeThickness = 1, VerticalAlignment = VerticalAlignment.Center };
                 Nav.Children.Add(TreeItem(name, dot, Scanner.Title(name), _page == name, [], i == checks.Length - 1));
             }
+        // Tools: speed test, stress test, memory test (the report is a box on the Tools page)
+        Nav.Children.Add(NavItem(ToolsPage, Ui.Glyph("\uE90F"), L.T("Tools", "Alat"), _page == ToolsPage || (_compact && IsToolPage)));
+        if (!_compact) ToolsTree();
         // Hardware tree: the motherboard, the parts on it, then the live charts
         if (_compact)
             ((Button)Nav.Children[1]).Background = _page is HardwarePageKey or Live || _page.StartsWith(HwPrefix) || _page.StartsWith(ChartPrefix) ? Ui.NavSelected : Brushes.Transparent;
@@ -413,8 +416,9 @@ public partial class MainWindow : Window
         BackButton.Content = _page.StartsWith(ChartPrefix) ? L.T("← Live charts", "← Grafik live")
             : _page.StartsWith(HwPrefix) ? L.T("← Hardware", "← Hardware")
             : IsCheckPage ? L.T("← Logs", "← Log")
+            : IsToolPage ? L.T("← Tools", "← Alat")
             : L.T("← Overview", "← Ringkasan");
-        BackButton.Visibility = _page.StartsWith(ChartPrefix) || _page.StartsWith(HwPrefix) || IsCheckPage || _page == Advice ? Visibility.Visible : Visibility.Collapsed;
+        BackButton.Visibility = _page.StartsWith(ChartPrefix) || _page.StartsWith(HwPrefix) || IsCheckPage || IsToolPage || _page == Advice ? Visibility.Visible : Visibility.Collapsed;
         HwComponent? hw = _page.StartsWith(HwPrefix) ? _hardware?.FirstOrDefault(h => HwPrefix + h.Key == _page) : null;
 
         int chart = _page.StartsWith(ChartPrefix) ? Array.FindIndex(LiveMonitor.Charts, c => ChartPrefix + c.Key == _page) : -1;
@@ -425,6 +429,9 @@ public partial class MainWindow : Window
             PageHost.Children.Add(OverviewPage.Build(summary, _results, _scanning, _scanningCheck, _scanTime, Open,
                 _hardware, _samples, _gridCols >= 3 ? 5 : _gridCols == 2 ? 3 : 2, out var refresh));
             _liveRefresh = refresh;
+            var save = new Button { Content = L.T("Save report", "Simpan laporan"), Style = (Style)FindResource("GhostButton"), FontSize = 13, Padding = new Thickness(12, 6, 12, 6), IsEnabled = !_scanning };
+            save.Click += (_, _) => SaveReport();
+            HeaderTools.Content = save;
         }
         else if (_page == HardwarePageKey)
         {
@@ -470,6 +477,7 @@ public partial class MainWindow : Window
             PageTitle.Text = $"{hw.Title}: {hw.Headline}";
             if (hw.Status is Level hl) TitleBadge.Content = Ui.Pill(hl);
             if (hw.Kind == "cpu") PageHost.Children.Add(HealthCard("Temperature", L.T("Temperatures", "Suhu")));
+            if (hw.Kind == "disk" && DriveCards(hw) is { } drive) PageHost.Children.Add(drive);
             PageHost.Children.Add(HardwarePage.Detail(hw, _stats, _gridCols >= 3, out var refresh));
             _liveRefresh = refresh;
         }
@@ -517,6 +525,10 @@ public partial class MainWindow : Window
             foreach (var a in summary?.Actions ?? []) sp.Children.Add(Ui.Bullet(a.Level, a.Text, tag: a.Category));
             if (sp.Children.Count == 0) sp.Children.Add(Ui.T(_scanning ? L.T("Scanning…", "Memindai…") : L.T("No advice.", "Tidak ada saran."), 13, Ui.Muted));
             PageHost.Children.Add(Ui.Card(sp));
+        }
+        else if (_page == ToolsPage || IsToolPage)
+        {
+            RenderToolPage();
         }
         else if (_page == SettingsPage)
         {

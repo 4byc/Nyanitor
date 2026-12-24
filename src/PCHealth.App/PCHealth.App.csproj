@@ -14,7 +14,7 @@
     <RootNamespace>PCHealth.App</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- Raise on every release; also used as the MSI version -->
-    <Version>1.0.1</Version>
+    <Version>1.1.0</Version>
     <ApplicationIcon>..\..\assets\nyanitor.ico</ApplicationIcon>
   </PropertyGroup>
 

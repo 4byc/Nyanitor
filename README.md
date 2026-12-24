@@ -30,15 +30,21 @@ A small PC health checker for Windows. Temperatures, disk health, the Windows ev
 
 **Temperature.** CPU, GPU and drive temperatures against safe limits. The CPU needs PawnIO (see [CPU temperature](#cpu-temperature)).
 
-**Storage.** SMART data for every drive: health, wear, reallocated sectors, CRC errors. Counters are remembered between scans, so "still 5151 CRC errors" and "rising" are told apart.
+**Storage.** SMART data for every drive: health, wear, reallocated sectors, CRC errors. Counters are remembered between scans, so "still 5151 CRC errors" and "rising" are told apart. Each drive's page shows a **health score** (the wear the drive reports, minus points for error counters, so a drive with unreadable sectors never looks healthy), temperature, power-on time, data written and read, and the **full SMART attribute table** (ID, current, worst, threshold, raw). Nyanitor keeps one reading per drive per day, and after a week it shows how much you write per day and, for SSDs, the expected life left at that rate. Drives are stored under a hash, so their serial numbers are never written to disk.
 
 **Event Log.** Dangerous Windows events (unexpected restarts, disk and WHEA hardware errors) from the last 7, 30 or 100 days.
 
 **Drivers.** Devices with problems, old driver versions left behind, drivers for devices no longer connected, and the update check. Virtual devices made by software (for example a controller app's gamepad bus) are marked yellow, not red: the hardware is fine.
 
-**BSOD.** Every minidump in C:\Windows\Minidump: stop code, its meaning, and the non-Microsoft driver on the stack. Across several dumps it looks for a common driver, or for the varying-codes pattern that points at RAM, and checks whether the RAM runs above its rated speed (EXPO/XMP).
+**BSOD.** Every minidump in C:\Windows\Minidump: stop code, its meaning, and the non-Microsoft driver on the stack. Every official stop code is named (over 300), the common ones are explained in plain words, and each crash links to Microsoft's page for its code. Across several dumps it looks for a common driver, or for the varying-codes pattern that points at RAM, and checks whether the RAM runs above its rated speed (EXPO/XMP).
 
-Settings (language, theme, update check), the error-counter history and the log are saved in `%LOCALAPPDATA%\Nyanitor`.
+**Tools.** Tests you start yourself; each one says what it does before it runs.
+- **Drive speed:** sequential and random read/write (SEQ 1M Q8/Q1, RND 4K Q32/Q1) on the drive you pick, with Windows' cache off. It uses a 1 GB temporary file that is deleted when the test ends (even if Nyanitor is closed), and writes at most about 5 GB in total, a tiny part of an SSD's rated endurance. It won't start if the drive would be left with less than 2 GB or 5% free.
+- **CPU stress test:** 1, 3 or 5 minutes of full load on every core with ordinary math (no AVX "power virus"), checking every answer. It stops by itself at 90 °C, when Windows logs a hardware (WHEA) error, when an answer comes out wrong, when the temperature can't be read for 3 seconds, or when a laptop goes on battery. It needs admin rights and a readable CPU temperature, and never runs without one.
+- **Memory test:** opens Windows Memory Diagnostic (Windows' own RAM test, run at the next restart) and shows its last result.
+- **Save a report:** one HTML file with the verdict, suggestions, hardware, SMART tables, test results and every check, for a forum post or a technician. No serial numbers, MAC addresses, user name or PC name; no scripts; nothing is uploaded.
+
+Settings (language, theme, update check), the error-counter and drive history, and the log are saved in `%LOCALAPPDATA%\Nyanitor`.
 
 **Log.** `nyanitor.log` records when Nyanitor starts and closes, errors, and checks that couldn't be read, with the reason. It stays under about 1 MB (older lines move to `nyanitor.old.log`) and leaves out your Windows user name and PC name. **Settings → Open log folder** shows it; attach it when you report a bug.
 
@@ -141,6 +147,13 @@ docs/               UI conventions, FAQ, releasing
 | `src/PCHealth.Core/UpdateCheck.cs` | Latest-release check on GitHub |
 | `src/PCHealth.Core/Log.cs` | nyanitor.log: errors and unreadable checks, size-capped |
 | `src/PCHealth.App/HardwarePage.cs` | Hardware boxes and detail pages |
+| `src/PCHealth.Core/DriveHealth.cs` | Drive health score, daily drive history and wear trend |
+| `src/PCHealth.Core/DiskBench.cs` | Drive speed test (unbuffered, temporary file) |
+| `src/PCHealth.Core/StressTest.cs` | CPU stress load and its safety rules (StressGuard) |
+| `src/PCHealth.Core/MemoryDiag.cs` | Opens Windows Memory Diagnostic, reads its result |
+| `src/PCHealth.Core/Report.cs` | The HTML report (no serials, user or PC name) |
+| `src/PCHealth.Core/BugCheck.cs` | Stop code names, meanings and Microsoft links |
+| `src/PCHealth.App/MainWindow.Tools.cs` | Tools pages and the drive health cards |
 | `src/PCHealth.App/PCHealth.App.csproj` | The version number (one place; the MSI and About read it) |
 
 ## Safety
@@ -151,6 +164,8 @@ docs/               UI conventions, FAQ, releasing
 - Links the app opens are checked first: update links must point to github.com, driver links to nvidia.com.
 - Nyanitor runs as admin, so its .NET DLLs sit next to the exe (in Program Files when installed, where only an admin can change them) instead of being unpacked to the user's TEMP folder at every start.
 - The log file leaves out your Windows user name and PC name; hardware specs leave out serial numbers and MAC addresses.
+- The speed test and the stress test only run when you start them and confirm. The speed test writes one temporary file that Windows deletes when the test ends. The stress test stops itself at 90 °C, on any hardware or calculation error, when the temperature can't be read, or on battery; your CPU also protects itself (it throttles at its own limit, around 95–100 °C). Save your work first: an unstable PC can crash under load.
+- The memory test is Windows' own (mdsched.exe); Nyanitor only opens it, and Windows asks before restarting.
 - Results are hints, not a diagnosis. Back up important data before changing drivers or hardware.
 
 ## Legal

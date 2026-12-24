@@ -30,8 +30,9 @@ public static class Log
     /// <summary>Replace the user and computer name (names under 3 letters are left alone: they'd hit ordinary words).</summary>
     public static string Scrub(string text, string user, string machine)
     {
-        if (user.Length >= 3) text = text.Replace(user, "<user>", StringComparison.OrdinalIgnoreCase);
+        // PC name first: it often contains the user name (DESKTOP-ALEX), which would otherwise break it apart
         if (machine.Length >= 3) text = text.Replace(machine, "<pc>", StringComparison.OrdinalIgnoreCase);
+        if (user.Length >= 3) text = text.Replace(user, "<user>", StringComparison.OrdinalIgnoreCase);
         return text;
     }
 
