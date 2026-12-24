@@ -1,0 +1,37 @@
+Nyanitor {version}
+PC health check: temperatures, storage, event log, drivers, and BSODs.
+Made by Maykel Murpi Walidan the First (byc). MIT License.
+Starring Janitor Nya, cousin of Nya the NerdCat from NyaLauncy.
+
+All results stay on this PC. Two internet connections, both without data about you:
+- the NVIDIA driver version check at nvidia.com, which sends only the GPU model;
+- the update check at github.com/4byc/Nyanitor (off in Settings). It only tells you about a
+  new version; nothing is downloaded or installed by itself.
+The --offline option turns both off.
+Error counter history is saved in %LOCALAPPDATA%\Nyanitor\history.json, and the language and theme
+in settings.json in the same folder.
+
+Results are hints, not a definitive diagnosis. Back up important data before changing drivers
+or hardware. This app is provided as is, without warranty.
+
+
+THIRD-PARTY COMPONENTS
+
+Mozilla Public License 2.0 (https://mozilla.org/MPL/2.0/), used unmodified.
+Source code is available at:
+- LibreHardwareMonitorLib 0.9.6: https://github.com/LibreHardwareMonitor/LibreHardwareMonitor
+- DiskInfoToolkit 1.1.2: https://github.com/Blacktempel/DiskInfoToolkit
+- RAMSPDToolkit-NDD 1.4.2: https://github.com/Blacktempel/RAMSPDToolkit
+- BlackSharp.Core 1.0.7: https://github.com/Blacktempel/BlackSharp
+
+MIT License, Copyright (c) .NET Foundation and Contributors:
+- .NET Runtime, WPF, and System.* libraries: https://github.com/dotnet/dotnet
+
+Mono.Posix.NETStandard 1.0.0: https://github.com/mono/mono
+
+HidSharp 2.6.4: https://software.seekye.com/hidsharp
+
+PawnIO is not included in this app. If you install it with the button in the app, it is
+downloaded from its official source and is subject to its own terms: https://pawnio.eu/
+
+

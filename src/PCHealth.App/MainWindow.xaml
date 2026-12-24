@@ -1,0 +1,49 @@
+<Window x:Class="PCHealth.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Nyanitor" Width="1180" Height="880" MinWidth="620" MinHeight="480"
+        WindowStartupLocation="CenterScreen"
+        FontFamily="Segoe UI" FontSize="13.5"
+        Foreground="{DynamicResource Text}"
+        Background="{DynamicResource ContentBg}">
+
+    <Grid x:Name="Root" Background="{DynamicResource ContentBg}" SizeChanged="Root_SizeChanged">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition x:Name="SideCol" Width="212"/>
+            <ColumnDefinition/>
+        </Grid.ColumnDefinitions>
+
+        <!-- Sidebar: page menu -->
+        <Border Background="{DynamicResource SideBg}" BorderBrush="{DynamicResource CardBorder}" BorderThickness="0,0,1,0">
+            <DockPanel Margin="10,16,10,12">
+                <StackPanel x:Name="Brand" DockPanel.Dock="Top" Orientation="Horizontal" Margin="8,0,0,18"/>
+                <StackPanel x:Name="NavBottom" DockPanel.Dock="Bottom"/>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                    <StackPanel x:Name="Nav"/>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+
+        <!-- Page content -->
+        <DockPanel Grid.Column="1" Margin="26,16,22,12">
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,14">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <ContentControl x:Name="HeaderTools" Focusable="False" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                    <Button x:Name="ScanButton" Style="{StaticResource PrimaryButton}" Click="ScanButton_Click"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="BackButton" Style="{StaticResource GhostButton}" FontSize="13" Padding="12,6"
+                            Margin="0,0,14,0" Visibility="Collapsed" Click="Back_Click"/>
+                    <TextBlock x:Name="PageTitle" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                    <ContentControl x:Name="TitleBadge" Focusable="False" Margin="12,2,0,0" VerticalAlignment="Center"/>
+                </StackPanel>
+            </DockPanel>
+
+            <StackPanel x:Name="NoticeHost" DockPanel.Dock="Top"/>
+
+            <ScrollViewer x:Name="PageView" VerticalScrollBarVisibility="Auto" Focusable="False">
+                <StackPanel x:Name="PageHost" Margin="0,0,4,8"/>
+            </ScrollViewer>
+        </DockPanel>
+    </Grid>
+</Window>

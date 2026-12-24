@@ -1,0 +1,31 @@
+<Project Sdk="WixToolset.Sdk/5.0.2">
+  <!-- MSI installer for sharing. Wraps dist\app (Nyanitor.exe with .NET inside, plus its native DLLs).
+       Build the app first:  dotnet publish src\PCHealth.App -c Release -o dist\app
+       Then:                 dotnet build installer -c Release
+       Output:               dist\Nyanitor-Setup.msi and dist\Nyanitor-portable.zip -->
+  <PropertyGroup>
+    <OutputName>Nyanitor-Setup</OutputName>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <OutputPath>..\dist\</OutputPath>
+    <SuppressPdbOutput>true</SuppressPdbOutput>
+    <DefineConstants>AppDir=$(MSBuildThisFileDirectory)..\dist\app</DefineConstants>
+  </PropertyGroup>
+
+  <!-- UI: installer screens (WixUI_Minimal). Util: opening Nyanitor from the finish screen. -->
+  <ItemGroup>
+    <PackageReference Include="WixToolset.UI.wixext" Version="5.0.2" />
+    <PackageReference Include="WixToolset.Util.wixext" Version="5.0.2" />
+  </ItemGroup>
+
+  <!-- Read-me files go next to the MSI, and a portable zip (exe + read-me + license) is made beside it -->
+  <Target Name="CopyReadme" AfterTargets="Build">
+    <Copy SourceFiles="README.txt;BACA-DULU.txt" DestinationFolder="..\dist\" />
+    <RemoveDir Directories="$(IntermediateOutputPath)portable" />
+    <ItemGroup>
+      <PortableApp Include="..\dist\app\*.exe;..\dist\app\*.dll" />
+    </ItemGroup>
+    <Copy SourceFiles="@(PortableApp);README.txt;BACA-DULU.txt" DestinationFolder="$(IntermediateOutputPath)portable\Nyanitor" />
+    <Copy SourceFiles="..\LICENSE" DestinationFiles="$(IntermediateOutputPath)portable\Nyanitor\LICENSE.txt" />
+    <ZipDirectory SourceDirectory="$(IntermediateOutputPath)portable" DestinationFile="..\dist\Nyanitor-portable.zip" Overwrite="true" />
+  </Target>
+</Project>

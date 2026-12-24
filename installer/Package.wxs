@@ -1,0 +1,93 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+  <!-- Version comes from the exe (Version in PCHealth.App.csproj). NEVER change the UpgradeCode:
+       it is what lets a new version replace the old one automatically (including installs still named PCHealth). -->
+  <Package Name="Nyanitor"
+           Manufacturer="Maykel Murpi Walidan the First (byc)"
+           Version="!(bind.FileVersion.NyanitorExe)"
+           UpgradeCode="02C19753-EDC3-4B6A-95F9-9D62921CD6BD"
+           Scope="perMachine"
+           Compressed="yes">
+
+    <MajorUpgrade AllowSameVersionUpgrades="yes"
+                  DowngradeErrorMessage="A newer version of Nyanitor is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <!-- Janitor Nya icon: in Settings > Apps and on the Start Menu shortcut -->
+    <Icon Id="NyanitorIcon.exe" SourceFile="..\assets\nyanitor.ico" />
+    <Property Id="ARPPRODUCTICON" Value="NyanitorIcon.exe" />
+    <Property Id="ARPCOMMENTS" Value="PC health checker. CPU temperature needs PawnIO (installed separately from inside the app)." />
+
+    <!-- Installer screens: welcome + license (or Update / Remove when an older version is installed), progress,
+         then a finish screen with an "Open Nyanitor" checkbox.
+         Without this the MSI runs silently and its window just disappears. -->
+    <WixVariable Id="WixUILicenseRtf" Value="license.rtf" />
+    <WixVariable Id="WixUIDialogBmp" Value="art\dialog.bmp" />
+    <WixVariable Id="WixUIBannerBmp" Value="art\banner.bmp" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Open Nyanitor now" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
+    <!-- ShellExecute (not CreateProcess) so Windows can show the UAC prompt: Nyanitor needs admin -->
+    <Property Id="WixShellExecTarget" Value="[#NyanitorExe]" />
+    <CustomAction Id="LaunchNyanitor" BinaryRef="Wix4UtilCA_X64" DllEntry="WixShellExec" Impersonate="yes" />
+    <UI>
+      <ui:WixUI Id="WixUI_Minimal" />
+      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="LaunchNyanitor"
+               Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 and NOT Installed and NOT NYA_REMOVE" />
+
+      <!-- An older Nyanitor is installed (WIX_UPGRADE_DETECTED, set by MajorUpgrade): instead of the welcome +
+           license screen, ask Update or Remove. Both run in this same window, with the normal progress and finish screens.
+           Remove = install nothing; the major upgrade still removes the old version, so Nyanitor is gone.
+           (The same version run again gets Windows' own Repair / Remove screen.) -->
+      <Dialog Id="NyaUpgradeDlg" Width="370" Height="270" Title="[ProductName] Setup">
+        <Control Id="BannerBitmap" Type="Bitmap" X="0" Y="0" Width="370" Height="44" TabSkip="no" Text="WixUI_Bmp_Banner" />
+        <Control Id="BannerLine" Type="Line" X="0" Y="44" Width="370" Height="0" />
+        <Control Id="Title" Type="Text" X="15" Y="6" Width="220" Height="15" Transparent="yes" NoPrefix="yes"
+                 Text="{\WixUI_Font_Title}Nyanitor is already installed" />
+        <Control Id="Description" Type="Text" X="25" Y="23" Width="220" Height="15" Transparent="yes" NoPrefix="yes"
+                 Text="An older version is on this PC." />
+        <Control Id="UpdateText" Type="Text" X="25" Y="62" Width="225" Height="40" NoPrefix="yes"
+                 Text="Replace it with version [ProductVersion]. Your settings, history and log are kept." />
+        <Control Id="Update" Type="PushButton" X="262" Y="64" Width="90" Height="17" Default="yes" Text="&amp;Update">
+          <Publish Event="EndDialog" Value="Return" Condition="OutOfDiskSpace &lt;&gt; 1" />
+        </Control>
+        <Control Id="RemoveText" Type="Text" X="25" Y="122" Width="225" Height="40" NoPrefix="yes"
+                 Text="Remove Nyanitor from this PC. Your settings stay in %LOCALAPPDATA%\Nyanitor; delete that folder to remove them too." />
+        <Control Id="Remove" Type="PushButton" X="262" Y="124" Width="90" Height="17" Text="&amp;Remove">
+          <Publish Property="NYA_REMOVE" Value="1" />
+          <Publish Property="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="0" />
+          <Publish Property="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="{}" />
+          <Publish Event="Remove" Value="All" />
+          <Publish Event="EndDialog" Value="Return" />
+        </Control>
+        <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="370" Height="0" />
+        <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="Cancel">
+          <Publish Event="SpawnDialog" Value="CancelDlg" />
+        </Control>
+      </Dialog>
+      <InstallUISequence>
+        <Show Dialog="override WelcomeEulaDlg" Before="ProgressDlg" Condition="NOT Installed AND NOT WIX_UPGRADE_DETECTED" />
+        <Show Dialog="NyaUpgradeDlg" After="WelcomeEulaDlg" Condition="NOT Installed AND WIX_UPGRADE_DETECTED" />
+      </InstallUISequence>
+    </UI>
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="Nyanitor">
+        <Component Id="MainExe">
+          <File Id="NyanitorExe" Source="$(AppDir)\Nyanitor.exe" KeyPath="yes">
+            <!-- Start Menu shortcut, tied to the file so it is removed on uninstall -->
+            <Shortcut Id="StartMenuShortcut" Directory="ProgramMenuFolder" Name="Nyanitor"
+                      Description="Check your PC's health" WorkingDirectory="INSTALLFOLDER" Advertise="yes"
+                      Icon="NyanitorIcon.exe" />
+          </File>
+        </Component>
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+
+    <Feature Id="Main">
+      <ComponentRef Id="MainExe" />
+      <!-- Native DLLs of .NET/WPF next to the exe, where only an admin can change them (see PCHealth.App.csproj) -->
+      <Files Directory="INSTALLFOLDER" Include="$(AppDir)\*.dll" />
+    </Feature>
+  </Package>
+</Wix>

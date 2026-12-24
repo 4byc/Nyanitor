@@ -1,0 +1,11 @@
+bin/
+obj/
+dist/
+.vs/
+*.user
+.superpowers/
+# Screenshots show the maintainer's PC; only the logo is published
+docs/screenshots/*
+!docs/screenshots/icon.png
+# Internal design notes and plans
+docs/superpowers/

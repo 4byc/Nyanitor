@@ -1,0 +1,37 @@
+Nyanitor {version}
+Cek kesehatan PC: suhu, storage, event log, driver, dan BSOD.
+Dibuat oleh Maykel Murpi Walidan the First (byc). Lisensi MIT.
+Dibintangi Janitor Nya, sepupu Nya the NerdCat dari NyaLauncy.
+
+Semua hasil pemeriksaan tetap di PC ini. Ada dua koneksi internet, tanpa data tentang kamu:
+- cek versi driver NVIDIA ke nvidia.com, yang dikirim hanya model GPU;
+- cek update ke github.com/4byc/Nyanitor (bisa dimatikan di Pengaturan). Hanya memberi tahu
+  kalau ada versi baru; tidak ada yang diunduh atau dipasang otomatis.
+Opsi --offline mematikan keduanya.
+Riwayat angka error disimpan di %LOCALAPPDATA%\Nyanitor\history.json, dan pilihan bahasa serta tema di
+settings.json di folder yang sama.
+
+Hasilnya adalah petunjuk, bukan diagnosis pasti. Backup data penting sebelum mengubah
+driver atau hardware. Aplikasi ini disediakan apa adanya, tanpa jaminan.
+
+
+KOMPONEN PIHAK KETIGA
+
+Mozilla Public License 2.0 (https://mozilla.org/MPL/2.0/), dipakai tanpa perubahan.
+Kode sumbernya tersedia di:
+- LibreHardwareMonitorLib 0.9.6: https://github.com/LibreHardwareMonitor/LibreHardwareMonitor
+- DiskInfoToolkit 1.1.2: https://github.com/Blacktempel/DiskInfoToolkit
+- RAMSPDToolkit-NDD 1.4.2: https://github.com/Blacktempel/RAMSPDToolkit
+- BlackSharp.Core 1.0.7: https://github.com/Blacktempel/BlackSharp
+
+MIT License, Copyright (c) .NET Foundation and Contributors:
+- .NET Runtime, WPF, dan library System.*: https://github.com/dotnet/dotnet
+
+Mono.Posix.NETStandard 1.0.0: https://github.com/mono/mono
+
+HidSharp 2.6.4: https://software.seekye.com/hidsharp
+
+PawnIO tidak termasuk di dalam aplikasi ini. Kalau dipasang lewat tombol di aplikasi, PawnIO
+diunduh dari sumber resminya dan tunduk pada ketentuannya sendiri: https://pawnio.eu/
+
+

@@ -1,0 +1,42 @@
+Nyanitor — cek kesehatan PC
+dibuat oleh Maykel Murpi Walidan the First (byc)
+================================================
+(English: README.txt)
+
+Cara pasang
+1. Klik dua kali Nyanitor-Setup.msi.
+2. Kalau muncul layar biru "Windows protected your PC":
+   klik "More info" lalu "Run anyway".
+   (Muncul karena installer ini belum ditandatangani digital, bukan karena virus.)
+3. Ikuti installernya: centang persetujuan lisensi, klik Install, lalu Finish.
+   Biarkan "Open Nyanitor now" tercentang untuk langsung membukanya.
+4. Pilih "Yes" saat Windows minta izin admin (juga saat dibuka dari Start Menu) —
+   tanpa admin, suhu CPU, kesehatan SSD (SMART), dan BSOD tidak bisa dibaca.
+
+Tampilan
+- Bawaan tema gelap "Midnight". Ganti ke "Classic" (terang) di Pengaturan > Tema.
+
+Suhu CPU
+- Butuh PawnIO, driver gratis dari pihak ketiga (pawnio.eu). Tidak ikut di installer ini.
+- Di aplikasi ada tombol "Pasang PawnIO" yang memasangnya dari sumber resmi.
+  Tanpa PawnIO, semua pemeriksaan lain tetap jalan.
+
+Yang dilakukan aplikasi
+- Hanya MEMBACA: suhu, SSD, event log, driver, catatan BSOD.
+- Tidak memasang driver, tidak mengubah BIOS, tidak mengirim data pribadi.
+  Koneksi internet hanya dua: cek versi driver NVIDIA ke nvidia.com (yang dikirim hanya model GPU)
+  dan cek versi Nyanitor terbaru di GitHub (bisa dimatikan di Pengaturan).
+
+Update
+- Kalau ada versi baru, Nyanitor menampilkan bar "versi baru tersedia" dengan tombol Unduh.
+- Jalankan Nyanitor-Setup.msi yang baru. Installer melihat versi yang terpasang lalu bertanya:
+  Update atau Remove. Update tetap menyimpan pengaturan dan riwayat.
+
+Versi portable (Nyanitor-portable.zip)
+- Ekstrak di mana saja lalu jalankan Nyanitor.exe, tanpa perlu install.
+  Biarkan semua file di folder itu tetap bersama: Nyanitor.exe butuh DLL di sebelahnya.
+  Simpan foldernya di tempat yang hanya bisa kamu ubah (bukan folder bersama), karena Nyanitor berjalan sebagai admin.
+
+Hapus
+- Jalankan Nyanitor-Setup.msi lalu pilih Remove, atau Settings > Apps > Installed apps > Nyanitor > Uninstall.
+- Versi portable: hapus saja foldernya.
