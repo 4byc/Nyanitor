@@ -16,7 +16,9 @@ namespace PCHealth.App;
 public partial class MainWindow : Window
 {
     const string Overview = "Overview", Live = "Live", Advice = "Advice", SettingsPage = "Settings", ChartPrefix = "chart:",
-                 HardwarePageKey = "Hardware", ChecksPageKey = "Checks", HwPrefix = "hw:";
+                 HardwarePageKey = "Hardware", ChecksPageKey = "Checks", HwPrefix = "hw:", StoragePage = "hw:storage";
+    // Temperature and Storage live with the hardware (CPU page, Storage node); the Logs section keeps the rest
+    internal static readonly string[] LogChecks = ["Event Log", "BSOD", "Drivers"];
     static readonly TimeSpan Keep = TimeSpan.FromMinutes(30);
 
     readonly List<LiveSample> _samples = [];
@@ -174,6 +176,24 @@ public partial class MainWindow : Window
         if (Math.Abs(_fit.Height - h) > 0.5 || double.IsNaN(_fit.Height)) _fit.Height = h;
     }
 
+    /// <summary>A check shown inside a hardware page (Temperature on the CPU page, SMART on Storage).</summary>
+    UIElement HealthCard(string check, string title)
+    {
+        var sp = new StackPanel();
+        var head = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
+        if (_results.TryGetValue(check, out var r) && !_scanning)
+        {
+            var pill = Ui.Pill(r.Level);
+            DockPanel.SetDock(pill, Dock.Right);
+            head.Children.Add(pill);
+        }
+        head.Children.Add(Ui.T(title, 13.5, Ui.Accent2, FontWeights.SemiBold, wrap: false));
+        sp.Children.Add(head);
+        if (r is not null && !_scanning) sp.Children.Add(Details(r));
+        else sp.Children.Add(Ui.T(_scanningCheck == check ? L.T("Scanning…", "Memindai…") : L.T("Waiting for the scan…", "Menunggu scan…"), 13, Ui.Muted));
+        return Ui.Card(sp);
+    }
+
     void RefreshCharts()
     {
         foreach (var c in _charts) c.Refresh(_range);
@@ -214,7 +234,8 @@ public partial class MainWindow : Window
 
     void Open(string page)
     {
-        _page = page;
+        // A check that belongs to a part opens that part's page
+        _page = page switch { "Temperature" => HwPrefix + "cpu", "Storage" => StoragePage, _ => page };
         PageView.ScrollToTop();
         Render();
     }
@@ -258,14 +279,14 @@ public partial class MainWindow : Window
         // Checks: a line icon like the others, with a small dot in the worst status colour once there are results
         var checksIcon = new Grid { Width = 18, Height = 18 };
         checksIcon.Children.Add(Ui.Glyph("\uE9D5"));
-        if (_results.Count > 0 && !_scanning && _results.Values.Select(r => r.Level).Aggregate(LevelText.Max) is var worst && worst != Level.Ok)
+        if (_results.Count > 0 && !_scanning && _results.Where(r => LogChecks.Contains(r.Key)).Select(r => r.Value.Level).DefaultIfEmpty(Level.Ok).Aggregate(LevelText.Max) is var worst && worst != Level.Ok)
             checksIcon.Children.Add(new System.Windows.Shapes.Ellipse
             {
                 Width = 8, Height = 8, Fill = Ui.Color(worst), Stroke = Theme.P.SideBg, StrokeThickness = 1.5,
                 HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, -2, -1),
             });
-        Nav.Children.Add(NavItem(ChecksPageKey, checksIcon, L.T("Checks", "Pemeriksaan"), _page == ChecksPageKey || (_compact && IsCheckPage)));
-        var checks = Scanner.Checks.Select(c => c.Name).ToArray();
+        Nav.Children.Add(NavItem(ChecksPageKey, checksIcon, L.T("Logs", "Log"), _page == ChecksPageKey || (_compact && IsCheckPage)));
+        var checks = LogChecks;
         if (!_compact)
             for (int i = 0; i < checks.Length; i++)
             {
@@ -285,31 +306,46 @@ public partial class MainWindow : Window
     /// <summary>Hardware in the sidebar, as a tree: Motherboard ▸ CPU, GPU, RAM, drives, network, Windows; then Live charts.</summary>
     void HardwareTree()
     {
-        string[] order = ["cpu", "gpu", "memory", "disk", "network", "os"];
+        string[] order = ["cpu", "gpu", "memory", "storage", "network", "os"];
         var board = _hardware?.FirstOrDefault(h => h.Kind == "board");
-        var parts = (_hardware ?? []).Where(h => h.Kind != "board")
-            .OrderBy(h => Array.IndexOf(order, h.Kind) is var i && i >= 0 ? i : order.Length).ToList();
+        var drives = (_hardware ?? []).Where(h => h.Kind == "disk").ToArray();
+        // Rows under the board: parts, with the drives grouped under one Storage node
+        var rows = (_hardware ?? []).Where(h => h.Kind is not ("board" or "disk"))
+            .Select(h => (Kind: h.Kind, Page: HwPrefix + h.Key, Title: h.Title))
+            .Concat(drives.Length > 0 || _hardware is null ? [("storage", StoragePage, L.T("Storage", "Penyimpanan"))] : [])
+            .OrderBy(x => Array.IndexOf(order, x.Kind) is var i && i >= 0 ? i : order.Length).ToList();
         FrameworkElement Icon(string kind, bool sel) => PartIcon.Create(kind, 13, sel ? Ui.Accent : Ui.Muted);
-
-        if (board is not null)
+        // Health dot from the check that belongs to the part
+        Level? Health(string kind) => kind switch
         {
+            "cpu" => Result("Temperature"),
+            "storage" => Result("Storage"),
+            _ => null,
+        };
+        Level? Result(string check) => !_scanning && _results.TryGetValue(check, out var r) ? r.Level : null;
+
+        bool[] under = board is null ? [] : [true];
+        if (board is not null)
             Nav.Children.Add(TreeItem(HwPrefix + board.Key, Icon("board", _page == HwPrefix + board.Key), board.Title, _page == HwPrefix + board.Key, [], false));
-            for (int i = 0; i < parts.Count; i++)
-            {
-                string page = HwPrefix + parts[i].Key;
-                Nav.Children.Add(TreeItem(page, Icon(parts[i].Kind, _page == page), parts[i].Title, _page == page, [true], i == parts.Count - 1));
-            }
+        for (int i = 0; i < rows.Count; i++)
+        {
+            var (kind, page, title) = rows[i];
+            bool last = i == rows.Count - 1;
+            Nav.Children.Add(TreeItem(page, Icon(kind, _page == page), title, _page == page, under, last && board is not null, Health(kind)));
+            if (kind == "storage")
+                for (int d = 0; d < drives.Length; d++)
+                {
+                    string dp = HwPrefix + drives[d].Key;
+                    Nav.Children.Add(TreeItem(dp, Icon("disk", _page == dp), drives[d].Title, _page == dp, [.. under, !last], d == drives.Length - 1));
+                }
         }
-        else
-            foreach (var p in parts)
-                Nav.Children.Add(TreeItem(HwPrefix + p.Key, Icon(p.Kind, _page == HwPrefix + p.Key), p.Title, _page == HwPrefix + p.Key, [], false));
         bool live = _page == Live || _page.StartsWith(ChartPrefix);
         var chartIcon = Ui.Glyph("\uE9D2", 13, live ? Ui.Accent : Ui.Muted);
         Nav.Children.Add(TreeItem(Live, chartIcon, L.T("Live charts", "Grafik live"), live, [], true));
     }
 
     /// <summary>A smaller sidebar row inside a tree, with the tree lines drawn on its left.</summary>
-    FrameworkElement TreeItem(string page, FrameworkElement icon, string text, bool selected, bool[] guides, bool last)
+    FrameworkElement TreeItem(string page, FrameworkElement icon, string text, bool selected, bool[] guides, bool last, Level? health = null)
     {
         const double step = 18;
         var sp = new StackPanel { Orientation = Orientation.Horizontal };
@@ -320,6 +356,8 @@ public partial class MainWindow : Window
         var label = Ui.T(text, 13, selected ? Ui.Accent : Ui.Muted, selected ? FontWeights.SemiBold : FontWeights.Normal, new Thickness(9, 0, 0, 0), wrap: false);
         label.TextTrimming = TextTrimming.CharacterEllipsis;
         sp.Children.Add(label);
+        if (health is Level h && h != Level.Ok)
+            sp.Children.Add(new System.Windows.Shapes.Ellipse { Width = 7, Height = 7, Fill = Ui.Color(h), Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, ToolTip = LevelText.Label(h) });
         var b = new Button
         {
             Style = (Style)FindResource("NavItem"), Content = sp, Padding = new Thickness(8, 5, 8, 5), Margin = new Thickness(0),
@@ -374,7 +412,7 @@ public partial class MainWindow : Window
         HeaderTools.Content = null;
         BackButton.Content = _page.StartsWith(ChartPrefix) ? L.T("← Live charts", "← Grafik live")
             : _page.StartsWith(HwPrefix) ? L.T("← Hardware", "← Hardware")
-            : IsCheckPage ? L.T("← Checks", "← Pemeriksaan")
+            : IsCheckPage ? L.T("← Logs", "← Log")
             : L.T("← Overview", "← Ringkasan");
         BackButton.Visibility = _page.StartsWith(ChartPrefix) || _page.StartsWith(HwPrefix) || IsCheckPage || _page == Advice ? Visibility.Visible : Visibility.Collapsed;
         HwComponent? hw = _page.StartsWith(HwPrefix) ? _hardware?.FirstOrDefault(h => HwPrefix + h.Key == _page) : null;
@@ -384,7 +422,9 @@ public partial class MainWindow : Window
         if (_page == Overview)
         {
             PageTitle.Text = L.T("Overview", "Ringkasan");
-            PageHost.Children.Add(OverviewPage.Build(summary, _results, _scanning, _scanningCheck, _scanTime, Open));
+            PageHost.Children.Add(OverviewPage.Build(summary, _results, _scanning, _scanningCheck, _scanTime, Open,
+                _hardware, _samples, _gridCols >= 3 ? 5 : _gridCols == 2 ? 3 : 2, out var refresh));
+            _liveRefresh = refresh;
         }
         else if (_page == HardwarePageKey)
         {
@@ -395,10 +435,41 @@ public partial class MainWindow : Window
             PageHost.Children.Add(boxes);
             _liveRefresh = refresh;
         }
+        else if (_page == StoragePage)
+        {
+            // Storage: the health check (SMART) for all drives, then the drives themselves
+            PageTitle.Text = L.T("Storage", "Penyimpanan");
+            if (_results.TryGetValue("Storage", out var sr)) TitleBadge.Content = Ui.Pill(sr.Level);
+            var drives = new StackPanel();
+            drives.Children.Add(Ui.T(L.T("Drives", "Drive"), 13.5, Ui.Accent2, FontWeights.SemiBold, new Thickness(0, 0, 0, 6)));
+            foreach (var d in (_hardware ?? []).Where(h => h.Kind == "disk"))
+            {
+                var row = new DockPanel();
+                var chev = Ui.Glyph("\uE76C", 10, Ui.Faint);
+                chev.VerticalAlignment = VerticalAlignment.Center;
+                DockPanel.SetDock(chev, Dock.Right);
+                row.Children.Add(chev);
+                var icon = PartIcon.Create("disk", 16, Ui.Accent);
+                icon.Margin = new Thickness(0, 0, 12, 0);
+                DockPanel.SetDock(icon, Dock.Left);
+                row.Children.Add(icon);
+                var text = new StackPanel();
+                text.Children.Add(Ui.T(d.Headline, 13.5, Ui.Text, FontWeights.SemiBold, wrap: false));
+                text.Children.Add(Ui.T(string.Join(" · ", d.Summary.Take(2)), 12, Ui.Muted, wrap: false));
+                row.Children.Add(text);
+                var b = new Button { Content = row, Style = (Style)FindResource("NavItem") };
+                string key = HwPrefix + d.Key;
+                b.Click += (_, _) => Open(key);
+                drives.Children.Add(b);
+            }
+            PageHost.Children.Add(HealthCard("Storage", L.T("Drive health (SMART)", "Kesehatan drive (SMART)")));
+            PageHost.Children.Add(Ui.Card(drives));
+        }
         else if (hw is not null)
         {
             PageTitle.Text = $"{hw.Title}: {hw.Headline}";
             if (hw.Status is Level hl) TitleBadge.Content = Ui.Pill(hl);
+            if (hw.Kind == "cpu") PageHost.Children.Add(HealthCard("Temperature", L.T("Temperatures", "Suhu")));
             PageHost.Children.Add(HardwarePage.Detail(hw, _stats, _gridCols >= 3, out var refresh));
             _liveRefresh = refresh;
         }
@@ -410,8 +481,9 @@ public partial class MainWindow : Window
         }
         else if (_page == ChecksPageKey)
         {
-            PageTitle.Text = L.T("Checks", "Pemeriksaan");
-            PageHost.Children.Add(ChecksPage.Build(_results, _scanningCheck, Math.Min(_gridCols, 2), Open));
+            PageTitle.Text = L.T("Logs", "Log");
+            PageHost.Children.Add(Ui.T(L.T("What Windows wrote down: serious errors, blue screens and driver problems.", "Yang dicatat Windows: error serius, layar biru, dan masalah driver."), 13, Ui.Muted, margin: new Thickness(4, 0, 0, 10)));
+            PageHost.Children.Add(ChecksPage.Build(_results, _scanningCheck, _gridCols >= 3 ? 3 : Math.Min(_gridCols, 2), Open));
         }
         else if (_page == Live)
         {

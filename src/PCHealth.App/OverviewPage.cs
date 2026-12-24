@@ -5,18 +5,20 @@ using PCHealth.Core;
 namespace PCHealth.App;
 
 /// <summary>
-/// Overview page, status first: (1) the big verdict, (2) what to do, (3) the list of categories.
-/// Every row can be clicked to open its details.
+/// Overview = the dashboard: (1) the big verdict, (2) live tiles (CPU, GPU, RAM, Storage, Logs) that open their page,
+/// (3) the few things worth doing. The details live in Hardware and Logs, not here.
 /// </summary>
 static class OverviewPage
 {
     const int MaxUrgent = 3;
 
     public static UIElement Build(Summary? s, IReadOnlyDictionary<string, CheckResult> results,
-                                  bool scanning, string? scanningCheck, string? scanTime, Action<string> open)
+                                  bool scanning, string? scanningCheck, string? scanTime, Action<string> open,
+                                  IReadOnlyList<HwComponent>? hw, IReadOnlyList<LiveSample> samples, int columns, out Action refresh)
     {
         var page = new StackPanel();
         page.Children.Add(Hero(s, scanning, scanningCheck, scanTime));
+        page.Children.Add(Tiles(results, scanning, hw, samples, columns, open, out refresh));
 
         if (s is not null)
         {
@@ -38,25 +40,84 @@ static class OverviewPage
             page.Children.Add(Panel(list));
         }
 
-        page.Children.Add(Label(L.T("Checks", "Kategori")));
-        var cats = new StackPanel();
-        foreach (var (name, _) in Scanner.Checks)
-        {
-            results.TryGetValue(name, out var r);
-            UIElement icon = r is null ? Waiting() : Ui.Icon(r.Level, 20);
-            var body = new StackPanel();
-            if (r is null)
-                body.Children.Add(Ui.T(name == scanningCheck ? L.T("Scanning…", "Memindai…") : L.T("Waiting", "Menunggu"), 13.5, Ui.Muted));
-            else
-            {
-                body.Children.Add(Ui.T(r.Verdict, 13.5));
-                if (r.Highlights.FirstOrDefault() is string h)
-                    body.Children.Add(Ui.T(h, 12.5, Ui.Muted, margin: new Thickness(0, 2, 0, 0)));
-            }
-            cats.Children.Add(Row(icon, Scanner.Title(name), body, r is null ? null : Ui.Pill(r.Level), () => open(name)));
-        }
-        page.Children.Add(Panel(cats));
         return page;
+    }
+
+    /// <summary>The dashboard tiles: one big live number or status each, updated every second.</summary>
+    static UIElement Tiles(IReadOnlyDictionary<string, CheckResult> results, bool scanning, IReadOnlyList<HwComponent>? hw,
+                           IReadOnlyList<LiveSample> samples, int columns, Action<string> open, out Action refresh)
+    {
+        var grid = new System.Windows.Controls.Primitives.UniformGrid { Columns = columns, Margin = new Thickness(-5, 12, -5, 0) };
+        var updates = new List<Action<LiveSample>>();
+        static string N(float? v, string fmt, string unit) => v is float f ? f.ToString(fmt) + unit : "–";
+        Level? Check(string name) => !scanning && results.TryGetValue(name, out var r) ? r.Level : null;
+
+        void Tile(string kind, string label, string page, Level? health, Func<LiveSample, (string Big, string Sub)>? live, (string Big, string Sub, Level? Color)? fixedValue)
+        {
+            var sp = new StackPanel();
+            var head = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
+            var icon = PartIcon.Create(kind, 15, Ui.Accent);
+            icon.Margin = new Thickness(0, 0, 8, 0);
+            DockPanel.SetDock(icon, Dock.Left);
+            head.Children.Add(icon);
+            if (health is Level h && h != Level.Ok)
+            {
+                var dot = new System.Windows.Shapes.Ellipse { Width = 8, Height = 8, Fill = Ui.Color(h), VerticalAlignment = VerticalAlignment.Center, ToolTip = LevelText.Label(h) };
+                DockPanel.SetDock(dot, Dock.Right);
+                head.Children.Add(dot);
+            }
+            head.Children.Add(Ui.T(label, 12.5, Ui.Muted, wrap: false));
+            sp.Children.Add(head);
+            var big = Ui.T("–", 24, Ui.Text, FontWeights.SemiBold, wrap: false);
+            big.TextTrimming = TextTrimming.CharacterEllipsis;
+            var sub = Ui.T("", 12, Ui.Muted, margin: new Thickness(0, 2, 0, 0), wrap: false);
+            sub.TextTrimming = TextTrimming.CharacterEllipsis;
+            sp.Children.Add(big);
+            sp.Children.Add(sub);
+            if (fixedValue is var (fb, fs, fc))
+            {
+                big.Text = fb;
+                sub.Text = fs;
+                if (fc is Level l) big.Foreground = Ui.Color(l);
+            }
+            if (live is not null) updates.Add(x => { var (b, s) = live(x); big.Text = b; sub.Text = s; });
+
+            var btn = new Button { Content = sp, Style = (Style)Application.Current.FindResource("Tile") };
+            System.Windows.Automation.AutomationProperties.SetName(btn, label);
+            btn.Click += (_, _) => open(page);
+            grid.Children.Add(btn);
+        }
+
+        var ram = hw?.FirstOrDefault(h => h.Kind == "memory");
+        int drives = hw?.Count(h => h.Kind == "disk") ?? 0;
+        Tile("cpu", L.T("CPU temperature", "Suhu CPU"), "hw:cpu", Check("Temperature"),
+            x => (N(x.Values[0][0], "0", " °C"), x.Values[0][0] is null
+                ? L.T("Needs admin + PawnIO", "Butuh admin + PawnIO")
+                : L.T($"{N(x.Values[1][0], "0", " %")} load", $"beban {N(x.Values[1][0], "0", " %")}")), null);
+        Tile("gpu", L.T("GPU temperature", "Suhu GPU"), "hw:gpu", null,
+            x => (N(x.Values[0][1], "0", " °C"), L.T($"{N(x.Values[1][1], "0", " %")} load", $"beban {N(x.Values[1][1], "0", " %")}")), null);
+        Tile("memory", L.T("RAM in use", "RAM terpakai"), "hw:memory", null,
+            x => (N(x.Values[4][0], "0", " %"), ram?.Headline ?? ""), null);
+        var storage = Check("Storage");
+        Tile("storage", L.T("Storage", "Penyimpanan"), "hw:storage", storage, null,
+            storage switch
+            {
+                // A status word that fits the tile; "not readable" says why underneath instead
+                Level.Unknown => ("–", L.T("Needs admin rights", "Butuh hak admin"), null),
+                Level sl => (LevelText.Label(sl), L.T(drives == 1 ? "1 drive" : $"{drives} drives", $"{drives} drive"), sl == Level.Ok ? null : sl),
+                null => ("…", L.T(drives == 1 ? "1 drive" : $"{drives} drives", $"{drives} drive"), null),
+            });
+        var logLevels = MainWindow.LogChecks.Select(n => (Name: n, Level: Check(n))).ToList();
+        int issues = logLevels.Count(x => x.Level is Level.Warn or Level.Bad);
+        var worst = logLevels.Select(x => x.Level).OfType<Level>().DefaultIfEmpty(Level.Unknown).Aggregate(LevelText.Max);
+        Tile("logs", L.T("Logs", "Log"), "Checks", logLevels.Any(x => x.Level is not null) ? worst : null, null,
+            (scanning || logLevels.All(x => x.Level is null) ? "…" : issues == 0 ? L.T("All clear", "Aman") : L.T(issues == 1 ? "1 issue" : $"{issues} issues", $"{issues} masalah"),
+             string.Join(", ", logLevels.Where(x => x.Level is Level.Warn or Level.Bad).Select(x => Scanner.Title(x.Name))) is { Length: > 0 } names ? names : L.T("Event Log, BSOD, Drivers", "Event Log, BSOD, Driver"),
+             issues == 0 ? null : worst));
+
+        refresh = () => { if (samples.Count > 0) foreach (var u in updates) u(samples[^1]); };
+        refresh();
+        return grid;
     }
 
     static Border Hero(Summary? s, bool scanning, string? scanningCheck, string? scanTime)
@@ -133,13 +194,6 @@ static class OverviewPage
         b.Click += (_, _) => click();
         return b;
     }
-
-    static FrameworkElement Waiting() => new Border
-    {
-        Width = 20, Height = 20, CornerRadius = new CornerRadius(10),
-        BorderBrush = Ui.CardBorder, BorderThickness = new Thickness(2),
-        VerticalAlignment = VerticalAlignment.Center,
-    };
 
     static TextBlock Label(string text) =>
         Ui.T(text, 13, Ui.Accent2, FontWeights.SemiBold, new Thickness(4, 22, 0, 8));

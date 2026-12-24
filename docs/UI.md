@@ -33,12 +33,12 @@ A new theme is one more `Palette` in `Theme.cs` plus its name in `Prefs.Themes`.
 
 | Part | Holds |
 |---|---|
-| Sidebar (212 px, 64 px when the window is under 760 px wide) | Nya + name, Overview, Hardware, Checks (its icon is the worst status), Settings at the bottom. The live charts are a tab on the Hardware page (Parts | Live charts), and each part's page shows its own charts. Nothing else goes in the sidebar: lists of things become boxes on a page |
+| Sidebar (212 px, 64 px when the window is under 760 px wide) | Nya + name, Overview, a Hardware tree (Motherboard > CPU, GPU, Memory, Storage > drives, Network, Windows; Live charts), a Logs tree (Event Log, BSOD, Drivers, each with a status dot), Settings at the bottom. Narrow: icons only, no tree |
 | Header | Back button (details only), page title, status pill, page tools (range picker), Scan again |
 | Notice bar | Yellow cards: no admin rights, PawnIO missing, sensor errors |
 | Page | Cards, 14 px apart |
 
-The Live charts grid has 2 columns, 1 under 1000 px (also the charts on a part's page). Hardware boxes: 3 columns, 2 under 1250 px, 1 under 900 px. Checks boxes: at most 2 columns.
+Overview tiles: 5 columns, 3 under 1000 px, 2 under 700 px. Live charts: 4 columns (2 under 1000 px, 1 under 700 px), sized to fit the window. Parts: one tree with a sparkline per row (no sparkline under 700 px). Logs boxes: 3 columns.
 
 A box (`Tile` style) is: a small accent label (CPU, MB, RAM…) or status icon, a light-blue title, a bold headline, up to two muted lines, and optionally one bold live line. Clicking it opens a detail page with a back button to where it came from.
 

@@ -258,9 +258,9 @@ public static class HardwareInfo
                 new(L.T("Capacity", "Kapasitas"), size > 0 ? Fmt.Bytes(size) : NA),
                 new("Firmware", Str(d, "FirmwareVersion") ?? NA),
                 new(L.T("Windows health", "Kesehatan (Windows)"), health, level),
-                new("", L.T("Full SMART details are on the Storage check.", "Detail SMART lengkap ada di pemeriksaan Storage."), Sub: true),
+                new("", L.T("This is Windows' own quick status. The full SMART check is on the Storage page.", "Ini status cepat dari Windows. Pemeriksaan SMART lengkap ada di halaman Penyimpanan."), Sub: true),
             };
-            yield return new HwComponent($"disk{id}", "disk", $"Disk {id}", name, [$"{kind} · {(size > 0 ? Fmt.Bytes(size) : NA)}", health], specs, level);
+            yield return new HwComponent($"disk{id}", "disk", $"Disk {id}", name, [$"{kind} · {(size > 0 ? Fmt.Bytes(size) : NA)}", $"Windows: {health}"], specs, level);
         }
     }
 

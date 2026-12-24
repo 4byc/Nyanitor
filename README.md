@@ -20,11 +20,11 @@ A small PC health checker for Windows. Temperatures, disk health, the Windows ev
 
 ## Features
 
-**Overview.** Nya's mood follows the result: happy when everything is fine, worried for yellow, panicking for red, unsure when she can't see everything. Under her comment are the most urgent suggestions and one row per category, each opening its details.
+**Overview.** Nya's mood follows the result: happy when everything is fine, worried for yellow, panicking for red, unsure when she can't see everything. Below her is a dashboard: live tiles for CPU and GPU temperature, RAM, storage health and the logs, each opening its page, then the few things worth doing.
 
-**Hardware.** One box per part with its key specs and live numbers. Open a box for a CPU-Z style table (cores, cache, socket, BIOS, RAM modules per slot with part number, VRAM, driver, display mode, drive type and firmware, network link speed, Windows build) and an HWiNFO style sensor table: every temperature, clock, load, power, voltage and fan the PC exposes, with now, min, max and average since the app opened. **Copy all** puts it on the clipboard as plain text for a forum post. Serial numbers, MAC addresses and the PC name are never read.
+**Hardware.** In the sidebar and on the Parts tab, the hardware is a tree: the motherboard, with the CPU, GPU, RAM, Storage (the drives under it), network and Windows below. The CPU page also shows the temperature check, and the Storage page the SMART health of every drive. Open a part for a CPU-Z style table (cores, cache, socket, BIOS, RAM modules per slot with part number, VRAM, driver, display mode, drive type and firmware, network link speed, Windows build) and an HWiNFO style sensor table: every temperature, clock, load, power, voltage and fan the PC exposes, with now, min, max and average since the app opened. **Copy all** puts it on the clipboard as plain text for a forum post. Serial numbers, MAC addresses and the PC name are never read.
 
-**Checks.** One box per check below. Open one for its details.
+**Logs.** What Windows wrote down: the event log, blue screens (BSOD) and driver problems, each with its own page.
 
 **Parts tree.** Hardware → Parts is one tree, like HWiNFO: the motherboard on top, with the CPU, GPU, RAM, Storage (each drive under it), network and Windows below. Every row shows the key specs, live numbers and a small live chart; click a row for that part's full page. The **Live charts** tab sizes itself to the window, so on a normal screen there is nothing to scroll. The **Live charts** tab shows every chart side by side (temperatures, load, clocks, power, memory, fans, disk and network), one reading per second. Click a chart to see it large with now, min, average and max. The charts keep running while a scan is in progress.
 

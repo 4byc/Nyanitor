@@ -5,13 +5,13 @@ using PCHealth.Core;
 
 namespace PCHealth.App;
 
-/// <summary>Checks page: one box per check; click for its details.</summary>
+/// <summary>Logs page: one box per log check (Event Log, BSOD, Drivers); click for its details.</summary>
 static class ChecksPage
 {
     public static UIElement Build(IReadOnlyDictionary<string, CheckResult> results, string? scanningCheck, int columns, Action<string> open)
     {
         var grid = new UniformGrid { Columns = columns };
-        foreach (var (name, _) in Scanner.Checks)
+        foreach (var name in MainWindow.LogChecks)
         {
             results.TryGetValue(name, out var r);
             var sp = new StackPanel();
