@@ -17,9 +17,9 @@ static class HardwarePage
     // ---------------- Box grid ----------------
 
     /// <summary>
-    /// The part boxes. Each box: badge, name, key specs, live numbers, then a small live chart that takes the rest of
-    /// the box (MainWindow sizes the grid to the window, so the boxes fit without scrolling).
-    /// A chart with no readings collapses to one line saying why.
+    /// The Parts tab: one tree, like HWiNFO. The motherboard is the root; CPU, GPU, RAM, Storage (with its drives),
+    /// Network and Windows hang under it. Each row: badge, name, short specs, live numbers and a sparkline.
+    /// Click a row for that part's page. Narrow window: no sparkline, live numbers under the name.
     /// </summary>
     public static FrameworkElement Boxes(IReadOnlyList<HwComponent>? hw, int columns, IReadOnlyList<LiveSample> samples, Func<TimeSpan> range, Action<string> open, out Action refresh)
     {
@@ -29,111 +29,159 @@ static class HardwarePage
             return Ui.Card(Ui.T(L.T("Reading your hardware…", "Membaca hardware…"), 13, Ui.Muted));
         }
 
-        var grid = new UniformGrid { Columns = columns };
+        bool narrow = columns <= 1;
         var live = new List<(TextBlock Text, Func<LiveSample, string?> Value)>();
-        var charts = new List<(LiveChart Chart, LiveView View, string Kind, TextBlock Caption, UIElement Empty)>();
-        foreach (var c in hw)
+        var sparks = new List<LiveChart>();
+        var list = new StackPanel();
+
+        // Tree order: motherboard on top, then the parts on it
+        string[] order = ["cpu", "gpu", "memory", "storage", "network", "os"];
+        var board = hw.FirstOrDefault(h => h.Kind == "board");
+        var drives = hw.Where(h => h.Kind == "disk").ToArray();
+        var children = hw.Where(h => h.Kind is not ("board" or "disk"))
+            .Select(h => (Kind: h.Kind, Part: (HwComponent?)h))
+            .Concat(drives.Length > 0 ? [("storage", null)] : [])
+            .OrderBy(x => Array.IndexOf(order, x.Kind) is var i && i >= 0 ? i : order.Length)
+            .ToList();
+
+        int depth = 0;
+        if (board is not null)
         {
-            var dock = new DockPanel { LastChildFill = true };
-            var top = new StackPanel();
-            DockPanel.SetDock(top, Dock.Top);
-            dock.Children.Add(top);
-
-            var head = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
-            var badge = Badge(c.Kind, out string badgeText);
-            DockPanel.SetDock(badge, Dock.Left);
-            head.Children.Add(badge);
-            if (c.Status is Level lv && lv != Level.Ok)
+            list.Children.Add(Row(board.Kind, board.Headline, board.Summary, board.Status, board.Key, [], false, isRoot: true));
+            depth = 1;
+        }
+        for (int i = 0; i < children.Count; i++)
+        {
+            bool last = i == children.Count - 1;
+            var (kind, part) = children[i];
+            bool[] guides = depth == 0 ? [] : [];
+            if (part is not null)
             {
-                var pill = Ui.Pill(lv);
-                DockPanel.SetDock(pill, Dock.Right);
-                head.Children.Add(pill);
+                list.Children.Add(Row(kind, part.Headline, part.Summary, part.Status, part.Key, guides, last, isRoot: depth == 0));
+                continue;
             }
-            // "CPU  CPU" says nothing twice: the title only shows when it adds something (Memory, Disk 0…)
-            if (!string.Equals(c.Title, badgeText, StringComparison.OrdinalIgnoreCase))
-            {
-                var title = Ui.T(c.Title, 12.5, Ui.Accent2, FontWeights.SemiBold, new Thickness(10, 0, 0, 0), wrap: false);
-                title.VerticalAlignment = VerticalAlignment.Center;
-                head.Children.Add(title);
-            }
-            top.Children.Add(head);
+            // Storage: a group row, then one row per drive one level deeper
+            var worst = drives.Select(d => d.Status).OfType<Level>().DefaultIfEmpty(Level.Ok).Aggregate(LevelText.Max);
+            list.Children.Add(Row("storage", L.T("Storage", "Penyimpanan"),
+                [L.T(drives.Length == 1 ? "1 drive" : $"{drives.Length} drives", $"{drives.Length} drive")],
+                worst == Level.Ok ? null : worst, null, guides, last, isRoot: depth == 0));
+            for (int d = 0; d < drives.Length; d++)
+                list.Children.Add(Row("disk", drives[d].Headline, drives[d].Summary, drives[d].Status, drives[d].Key,
+                    depth == 0 ? [] : [!last], d == drives.Length - 1, isRoot: false, level: depth + 1));
+        }
 
-            var headline = Ui.T(c.Headline, 14.5, weight: FontWeights.SemiBold, wrap: false);
-            headline.TextTrimming = TextTrimming.CharacterEllipsis;
-            headline.ToolTip = c.Headline;
-            top.Children.Add(headline);
-            foreach (var s in c.Summary.Take(2))
+        FrameworkElement Row(string kind, string name, IReadOnlyList<string> summary, Level? status, string? key, bool[] guides, bool last, bool isRoot, int level = -1)
+        {
+            if (level < 0) level = isRoot ? 0 : 1;
+            var content = new Grid { MinHeight = 46 };
+            content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(52) });                 // badge
+            content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }); // name + specs
+            if (!narrow)
             {
-                var t = Ui.T(s, 12.5, Ui.Muted, margin: new Thickness(0, 2, 0, 0), wrap: false);
-                t.TextTrimming = TextTrimming.CharacterEllipsis;
-                top.Children.Add(t);
+                content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(220) });           // live numbers
+                content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(190) });           // sparkline
             }
+            content.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });                   // status + chevron
 
-            if (LiveLine(c.Key) is { } value)
+            var badge = Badge(kind == "storage" ? "disk" : kind, out _);
+            badge.VerticalAlignment = VerticalAlignment.Center;
+            content.Children.Add(badge);
+
+            var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
+            var title = Ui.T(name, isRoot ? 14.5 : 13.5, Ui.Text, FontWeights.SemiBold, wrap: false);
+            title.TextTrimming = TextTrimming.CharacterEllipsis;
+            title.ToolTip = name;
+            text.Children.Add(title);
+            var sub = Ui.T(string.Join(" · ", summary.Take(2)), 12, Ui.Muted, wrap: false);
+            sub.TextTrimming = TextTrimming.CharacterEllipsis;
+            text.Children.Add(sub);
+            Grid.SetColumn(text, 1);
+            content.Children.Add(text);
+
+            if (LiveLine(kind) is { } value)
             {
-                var t = Ui.T("", 13, Ui.Text, FontWeights.SemiBold, new Thickness(0, 8, 0, 0), wrap: false);
+                var t = Ui.T("", 13, Ui.Text, FontWeights.SemiBold, wrap: false);
+                t.VerticalAlignment = VerticalAlignment.Center;
                 live.Add((t, value));
-                top.Children.Add(t);
+                if (narrow) { t.Margin = new Thickness(0, 2, 0, 0); text.Children.Add(t); }
+                else { Grid.SetColumn(t, 2); content.Children.Add(t); }
             }
 
-            if (LiveMonitor.BoxChart(c.Kind) is { } view)
+            if (!narrow && LiveMonitor.BoxChart(kind) is { } view)
             {
-                // Caption: which line the chart draws, in its colour, and over how long
+                var sp = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
+                var chart = new LiveChart(view.Chart, samples, view.Series) { Spark = true, Height = 30, MinHeight = 30 };
+                sparks.Add(chart);
+                sp.Children.Add(chart);
+                var cap = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(2, 1, 0, 0) };
                 var def = LiveMonitor.Charts[view.Chart];
-                var cap = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
                 foreach (int s in view.Series)
                     cap.Children.Add(new System.Windows.Shapes.Rectangle
                     {
-                        Width = 10, Height = 3, RadiusX = 1.5, RadiusY = 1.5, Fill = Ui.B(def.Series[s].Color),
-                        Margin = new Thickness(0, 0, 5, 0), VerticalAlignment = VerticalAlignment.Center,
+                        Width = 8, Height = 3, RadiusX = 1.5, RadiusY = 1.5, Fill = Ui.B(def.Series[s].Color),
+                        Margin = new Thickness(0, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center,
                     });
-                var capText = Ui.T("", 11.5, Ui.Muted, wrap: false);
-                cap.Children.Add(capText);
-                top.Children.Add(cap);
-
-                var empty = Ui.T(c.Kind == "cpu"
-                        ? L.T("No live reading. Needs admin rights and PawnIO.", "Belum ada data live. Butuh hak admin dan PawnIO.")
-                        : L.T("No live reading from this sensor.", "Sensor ini belum mengirim data live."),
-                    12, Ui.Muted, margin: new Thickness(0, 4, 0, 0));
-                empty.Visibility = Visibility.Collapsed;
-                DockPanel.SetDock(empty, Dock.Top);
-                dock.Children.Add(empty);
-
-                var chart = new LiveChart(view.Chart, samples, view.Series) { Compact = true, MinHeight = 44, Margin = new Thickness(-6, 4, 0, 0) };
-                charts.Add((chart, view, c.Kind, capText, empty));
-                dock.Children.Add(chart);
+                cap.Children.Add(Ui.T(Caption(kind), 10.5, Ui.Muted, wrap: false));
+                sp.Children.Add(cap);
+                Grid.SetColumn(sp, 3);
+                content.Children.Add(sp);
             }
-            else dock.Children.Add(new Border()); // fills the rest so the text stays at the top
 
-            var b = new Button { Content = dock, Style = (Style)Application.Current.FindResource("Tile") };
-            System.Windows.Automation.AutomationProperties.SetName(b, $"{c.Title}: {c.Headline}");
-            string key = c.Key;
-            b.Click += (_, _) => open(key);
-            grid.Children.Add(b);
+            var end = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            if (status is Level lv && lv != Level.Ok) end.Children.Add(Ui.Pill(lv));
+            if (key is not null) { var chev = Ui.Glyph("\uE76C", 10, Ui.Faint); chev.Margin = new Thickness(10, 0, 2, 0); chev.VerticalAlignment = VerticalAlignment.Center; end.Children.Add(chev); }
+            else end.Children.Add(new Border { Width = 22 });
+            Grid.SetColumn(end, narrow ? 2 : 4);
+            content.Children.Add(end);
+
+            // The row: tree lines on the left (they run the full height, so rows join up), then the clickable part
+            var row = new Grid();
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(level * 22) });
+            row.ColumnDefinitions.Add(new ColumnDefinition());
+            if (level > 0) row.Children.Add(new TreeLines(guides, last));
+            FrameworkElement body;
+            if (key is not null)
+            {
+                var b = new Button { Content = content, Style = (Style)Application.Current.FindResource("NavItem"), Padding = new Thickness(8, 5, 8, 5), Margin = new Thickness(0) };
+                System.Windows.Automation.AutomationProperties.SetName(b, name);
+                string k = key;
+                b.Click += (_, _) => open(k);
+                body = b;
+            }
+            else body = new Border { Child = content, Padding = new Thickness(8, 5, 8, 5) };
+            Grid.SetColumn(body, 1);
+            row.Children.Add(body);
+            return row;
         }
 
         refresh = () =>
         {
             var r = range();
-            foreach (var (chart, view, kind, caption, empty) in charts)
-            {
-                caption.Text = $"{Caption(kind)} · " + L.T($"last {r.TotalMinutes:0} min", $"{r.TotalMinutes:0} menit terakhir");
-                bool any = false;
-                for (int i = samples.Count - 1; i >= 0 && i >= samples.Count - 120 && !any; i--)
-                    foreach (int s in view.Series) if (samples[i].Values[view.Chart][s] is not null) { any = true; break; }
-                bool show = any || samples.Count == 0;
-                chart.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
-                caption.Parent.SetValue(UIElement.VisibilityProperty, show ? Visibility.Visible : Visibility.Collapsed);
-                empty.Visibility = show ? Visibility.Collapsed : Visibility.Visible;
-                chart.Range = r;
-                chart.InvalidateVisual();
-            }
+            foreach (var chart in sparks) { chart.Range = r; chart.InvalidateVisual(); }
             if (samples.Count == 0) return;
-            var last = samples[^1];
-            foreach (var (text, value) in live) text.Text = value(last) ?? "";
+            var lastSample = samples[^1];
+            foreach (var (text, value) in live) text.Text = value(lastSample) ?? "";
         };
         refresh();
-        return grid;
+        return Ui.Card(list);
+    }
+
+    /// <summary>
+    /// The lines of the tree in front of a row: a vertical guide for every open branch above it, then this row's
+    /// own elbow (├ or └). Drawn for the full row height so the rows join into one tree.
+    /// </summary>
+    sealed class TreeLines(bool[] guides, bool last) : FrameworkElement
+    {
+        protected override void OnRender(DrawingContext dc)
+        {
+            var pen = new Pen(Ui.Faint, 1);
+            double h = ActualHeight, mid = Math.Round(h / 2) + 0.5;
+            for (int i = 0; i < guides.Length; i++)
+                if (guides[i]) { double gx = i * 22 + 11.5; dc.DrawLine(pen, new Point(gx, 0), new Point(gx, h)); }
+            double x = guides.Length * 22 + 11.5;
+            dc.DrawLine(pen, new Point(x, 0), new Point(x, last ? mid : h));
+            dc.DrawLine(pen, new Point(x, mid), new Point(x + 10, mid));
+        }
     }
     static string Caption(string kind) => kind switch
     {
@@ -142,6 +190,7 @@ static class HardwarePage
         "memory" => L.T("RAM in use", "RAM terpakai"),
         "board" => L.T("Motherboard fan", "Kipas motherboard"),
         "network" => L.T("Download / upload", "Unduh / unggah"),
+        "storage" => L.T("Read / write, all drives", "Baca / tulis, semua drive"),
         _ => "",
     };
 
@@ -151,6 +200,7 @@ static class HardwarePage
         static string N(float? v, string fmt, string unit) => (v is float f ? f.ToString(fmt) : "–") + unit;
         return key switch
         {
+            "storage" => s => L.T($"Read {N(s.Values[6][0], "0.0", " MB/s")}   Write {N(s.Values[6][1], "0.0", " MB/s")}", $"Baca {N(s.Values[6][0], "0.0", " MB/s")}   Tulis {N(s.Values[6][1], "0.0", " MB/s")}"),
             "cpu" => s => $"{N(s.Values[0][0], "0", " °C")}   {N(s.Values[2][0], "N0", " MHz")}   {N(s.Values[1][0], "0", " %")}",
             "gpu" => s => $"{N(s.Values[0][1], "0", " °C")}   {N(s.Values[2][1], "N0", " MHz")}   {N(s.Values[1][1], "0", " %")}",
             "memory" => s => L.T($"{N(s.Values[4][0], "0", " %")} in use", $"{N(s.Values[4][0], "0", " %")} terpakai"),
@@ -165,7 +215,7 @@ static class HardwarePage
     {
         text = kind switch
         {
-            "cpu" => "CPU", "board" => "MB", "memory" => "RAM", "gpu" => "GPU", "disk" => "SSD",
+            "cpu" => "CPU", "board" => "MB", "memory" => "RAM", "gpu" => "GPU", "disk" => "DISK",
             "network" => "NET", "os" => "OS", _ => "?",
         };
         return new()

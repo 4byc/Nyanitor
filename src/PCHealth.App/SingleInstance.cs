@@ -10,7 +10,12 @@ namespace PCHealth.App;
 /// </summary>
 static class SingleInstance
 {
+#if NOADMIN
+    // The test build runs next to an installed Nyanitor instead of handing over to it
+    const string MutexName = @"Local\Nyanitor-Test-SingleInstance", ShowName = @"Local\Nyanitor-Test-Show";
+#else
     const string MutexName = @"Local\Nyanitor-SingleInstance", ShowName = @"Local\Nyanitor-Show";
+#endif
     static Mutex? _mutex;
     static EventWaitHandle? _show;
 

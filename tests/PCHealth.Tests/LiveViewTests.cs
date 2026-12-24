@@ -27,6 +27,7 @@ public class LiveViewTests
     [InlineData("memory", "Memory")]
     [InlineData("board", "Fans")]
     [InlineData("network", "Network")]
+    [InlineData("storage", "Disk")]
     public void OtherParts_GetTheirChart(string kind, string chart) => Assert.Equal(chart, Box(kind)!.Value.Chart);
 
     // Disk speed is a total over all drives, so it would repeat (and mislead) in every drive's box
@@ -39,7 +40,7 @@ public class LiveViewTests
     [Fact]
     public void EveryBoxChartPointsAtARealChartAndLine()
     {
-        foreach (var kind in new[] { "cpu", "gpu", "memory", "board", "network" })
+        foreach (var kind in new[] { "cpu", "gpu", "memory", "board", "network", "storage" })
         {
             var v = LiveMonitor.BoxChart(kind)!;
             Assert.All(v.Series, s => Assert.InRange(s, 0, LiveMonitor.Charts[v.Chart].Series.Length - 1));

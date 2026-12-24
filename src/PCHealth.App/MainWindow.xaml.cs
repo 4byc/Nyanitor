@@ -38,6 +38,10 @@ public partial class MainWindow : Window
     // below _fitMin per row it stops shrinking and the page scrolls instead.
     FrameworkElement? _fit;
     double _fitMin;
+    // Scan button: Nya's paw + text, made once so the kneading animation isn't restarted by every Render
+    readonly System.Windows.Shapes.Path _paw = Paw.Create(15);
+    readonly TextBlock _scanText = new() { VerticalAlignment = VerticalAlignment.Center };
+    bool _pawKneading;
     UpdateCheck.Release? _update;
 
     public MainWindow(ScanOptions options, bool autoScan)
@@ -45,6 +49,11 @@ public partial class MainWindow : Window
         _options = options;
         InitializeComponent();
         PageView.SizeChanged += (_, _) => ApplyFit();
+        _paw.Margin = new Thickness(0, 0, 8, 0);
+        var scanContent = new StackPanel { Orientation = Orientation.Horizontal };
+        scanContent.Children.Add(_paw);
+        scanContent.Children.Add(_scanText);
+        ScanButton.Content = scanContent;
         Render();
 
         KeyDown += (_, e) => { if (e.Key == Key.Escape && _page != Overview) Back_Click(this, e); };
@@ -214,7 +223,12 @@ public partial class MainWindow : Window
     {
         L.Apply();
         var summary = !_scanning && _results.Count > 0 ? Summary.Build(_results.Values) : null;
-        ScanButton.Content = _scanning ? L.T("Scanning…", "Memindai…") : L.T("Scan again", "Scan ulang");
+        _scanText.Text = _scanning ? L.T("Scanning…", "Memindai…") : L.T("Scan again", "Scan ulang");
+        _paw.Fill = Theme.P.OnAccent;
+        System.Windows.Automation.AutomationProperties.SetName(ScanButton, _scanText.Text);
+        if (_scanning && !_pawKneading) Paw.Knead(_paw);
+        else if (!_scanning && _pawKneading) Paw.Stop(_paw, done: true);
+        _pawKneading = _scanning;
         RenderNotices();
         RenderSidebar();
         RenderPage(summary);
@@ -312,7 +326,6 @@ public partial class MainWindow : Window
             PageHost.Children.Add(HardwareTabs(live: false));
             var boxes = HardwarePage.Boxes(_hardware, _gridCols, _samples, () => _range, key => Open(HwPrefix + key), out var refresh);
             PageHost.Children.Add(boxes);
-            if (_hardware is { Count: > 0 } parts) Fit(boxes, Math.Ceiling(parts.Count / (double)_gridCols) * 205);
             _liveRefresh = refresh;
         }
         else if (hw is not null)

@@ -26,7 +26,7 @@ A small PC health checker for Windows. Temperatures, disk health, the Windows ev
 
 **Checks.** One box per check below. Open one for its details.
 
-**Live charts.** Each part's box on the Hardware page has a small live chart with a caption saying what it shows (CPU and GPU temperature, RAM use, motherboard fan, network speed). The boxes and the **Live charts** tab size themselves to the window, so on a normal screen there is nothing to scroll. The **Live charts** tab shows every chart side by side (temperatures, load, clocks, power, memory, fans, disk and network), one reading per second. Click a chart to see it large with now, min, average and max. The charts keep running while a scan is in progress.
+**Parts tree.** Hardware → Parts is one tree, like HWiNFO: the motherboard on top, with the CPU, GPU, RAM, Storage (each drive under it), network and Windows below. Every row shows the key specs, live numbers and a small live chart; click a row for that part's full page. The **Live charts** tab sizes itself to the window, so on a normal screen there is nothing to scroll. The **Live charts** tab shows every chart side by side (temperatures, load, clocks, power, memory, fans, disk and network), one reading per second. Click a chart to see it large with now, min, average and max. The charts keep running while a scan is in progress.
 
 **Temperature.** CPU, GPU and drive temperatures against safe limits. The CPU needs PawnIO (see [CPU temperature](#cpu-temperature)).
 

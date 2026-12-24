@@ -9,8 +9,10 @@ namespace PCHealth.App;
 /// <summary>Scrolling line chart. One axis, with grid lines and values under the mouse.</summary>
 class LiveChart : FrameworkElement
 {
-    const double Left = 44, Right = 8, Top = 8;
-    double Bottom => Compact ? 4 : 22;
+    double Left => Spark ? 2 : 44;
+    double Right => Spark ? 2 : 8;
+    double Top => Spark ? 4 : 8;
+    double Bottom => Spark ? 4 : Compact ? 4 : 22;
     static readonly TimeSpan MaxGap = TimeSpan.FromSeconds(5); // longer gaps break the line (e.g. after the PC slept)
 
     readonly int _index;
@@ -24,6 +26,9 @@ class LiveChart : FrameworkElement
 
     /// <summary>Small version for inside a box: no "1 min ago / now" labels under the chart.</summary>
     public bool Compact { get; init; }
+
+    /// <summary>Sparkline for a row in the Hardware tree: just the line(s), no axis, no hover box.</summary>
+    public bool Spark { get; init; }
 
     public LiveChart(int index, IReadOnlyList<LiveSample> samples, int[]? series = null)
     {
@@ -63,6 +68,11 @@ class LiveChart : FrameworkElement
             foreach (int s in _show)
                 if (_samples[i].Values[_index][s] is float f) { min = Math.Min(min, f); max = Math.Max(max, f); }
         bool hasData = max > double.MinValue;
+        if (!hasData && Spark)
+        {
+            dc.DrawLine(new Pen(Ui.CardBorder, 1), new Point(Left, Top + h / 2), new Point(Left + w, Top + h / 2));
+            return;
+        }
         if (!hasData && Compact)
         {
             // Small box: just the message, no empty axis
@@ -76,8 +86,10 @@ class LiveChart : FrameworkElement
         double X(DateTime t) => Left + (t - start) / Range * w;
         double Y(double v) => Top + h - (v - lo) / (hi - lo) * h;
 
-        // Grid lines & axis labels
+        // Grid lines & axis labels (a sparkline only gets a faint baseline)
         var grid = new Pen(Ui.CardBorder, 1);
+        if (Spark) dc.DrawLine(grid, new Point(Left, Top + h + 0.5), new Point(Left + w, Top + h + 0.5));
+        else {
         int every = h < 90 ? 2 : 1; // short box: skip every other axis label so they don't crowd
         int topTick = (int)Math.Round((hi - lo) / step), tick = -1;
         for (double v = lo; v <= hi + step / 1000; v += step)
@@ -90,7 +102,8 @@ class LiveChart : FrameworkElement
             var ft = Label(v.ToString("N0"), 11, Ui.Muted);
             dc.DrawText(ft, new Point(Left - 8 - ft.Width, y - ft.Height / 2));
         }
-        if (!Compact)
+        }
+        if (!Compact && !Spark)
         {
             dc.DrawText(Label(L.T($"{Range.TotalMinutes:0} min ago", $"{Range.TotalMinutes:0} menit lalu"), 11, Ui.Muted), new Point(Left, Top + h + 6));
             var now = Label(L.T("now", "sekarang"), 11, Ui.Muted);
@@ -125,7 +138,7 @@ class LiveChart : FrameworkElement
             dc.DrawGeometry(null, _pens[s], geo);
         }
 
-        if (_hoverX is double hx && hx >= Left && hx <= Left + w) DrawHover(dc, hx, first, X, Y, w);
+        if (!Spark && _hoverX is double hx && hx >= Left && hx <= Left + w) DrawHover(dc, hx, first, X, Y, w);
     }
 
     void DrawHover(DrawingContext dc, double hx, int first, Func<DateTime, double> X, Func<double, double> Y, double w)

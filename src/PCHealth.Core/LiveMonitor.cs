@@ -51,6 +51,7 @@ public static class LiveMonitor
         "memory" => new(4, [0]),
         "board" => new(5, [0]),
         "network" => new(7, [0, 1]),
+        "storage" => new(6, [0, 1]), // the one Storage box that lists every drive: the total speed fits there
         _ => null,
     };
 
