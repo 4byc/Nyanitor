@@ -32,6 +32,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="PCHealth.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <EmbeddedResource Include="about\*.txt" LogicalName="%(Filename)%(Extension)" WithCulture="false" />
     <EmbeddedResource Include="..\..\assets\nya.txt" LogicalName="nya.txt" WithCulture="false" />
   </ItemGroup>

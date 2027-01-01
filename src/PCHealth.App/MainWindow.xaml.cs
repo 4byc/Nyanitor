@@ -5,12 +5,13 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using PCHealth.Core;
 
 namespace PCHealth.App;
 
 /// <summary>
-/// Left sidebar + one page on the right. Pages: Overview (status first), Hardware (tabs: Parts, Live charts),
+/// Floating sidebar, one page on the right, and a floating bar with the scan below it. Pages: Overview (status first), Hardware (tabs: Parts, Live charts),
 /// Checks, one page per check, chart detail ("chart:Key"), hardware detail ("hw:key"), Advice, Settings.
 /// </summary>
 public partial class MainWindow : Window
@@ -51,6 +52,13 @@ public partial class MainWindow : Window
         _options = options;
         InitializeComponent();
         PageView.SizeChanged += (_, _) => ApplyFit();
+        Side.SizeChanged += (_, _) => MovePill(animate: false);
+        NavScroll.ScrollChanged += (_, _) => MovePill(animate: false);
+        StateChanged += (_, _) => FitFrame();
+        // Nothing moves by itself while nobody is looking
+        IsVisibleChanged += (_, _) => Motion.Awake(IsVisible && IsActive);
+        Activated += (_, _) => Motion.Awake(IsVisible);
+        Deactivated += (_, _) => Motion.Awake(false);
         _paw.Margin = new Thickness(0, 0, 8, 0);
         var scanContent = new StackPanel { Orientation = Orientation.Horizontal };
         scanContent.Children.Add(_paw);
@@ -62,6 +70,7 @@ public partial class MainWindow : Window
         Closed += (_, _) => { _closed = true; StopTools(); };
         if (autoScan) Loaded += async (_, _) =>
         {
+            Greet();
             _ = MonitorLoopAsync(int.MaxValue);
             _ = CheckUpdateAsync();
             await ScanAsync();
@@ -81,15 +90,20 @@ public partial class MainWindow : Window
     /// <summary>Switch theme: colors come from Theme.P, the same page is rebuilt.</summary>
     public void SetTheme(string name, bool save = true)
     {
+        // The old look gives way through a wavy hole
+        var before = Motion.On && IsVisible ? Picture() : null;
         Theme.Apply(name);
         if (save) Prefs.Update(p => p with { Theme = Theme.Name });
         Render();
+        if (before is null) return;
+        Reveal reveal = null!;
+        Cover.Content = reveal = new Reveal(before, Mouse.GetPosition(Root), () => { if (Cover.Content == reveal) Cover.Content = null; });
     }
 
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
-        Theme.DarkTitleBar(this);
+        Theme.Frame(this);
     }
 
     void Root_SizeChanged(object sender, SizeChangedEventArgs e)
@@ -101,7 +115,7 @@ public partial class MainWindow : Window
         _compact = compact;
         _monitorCols = cols;
         _gridCols = grid;
-        SideCol.Width = new GridLength(compact ? 64 : 212);
+        SideCol.Width = new GridLength(compact ? 76 : 224);
         Render();
     }
 
@@ -120,14 +134,14 @@ public partial class MainWindow : Window
     {
         if (t.Exception is { } e) Log.Error("Hardware specs", e.InnerException ?? e);
         _hardware = t.IsCompletedSuccessfully ? t.Result : [];
-        Render();
+        RenderSoon();
     }, TaskScheduler.FromCurrentSynchronizationContext());
 
     async Task CheckUpdateAsync()
     {
         if (!_options.Online || !Prefs.Current.CheckUpdates) return;
         var r = await UpdateCheck.CheckAsync();
-        if (r is not null && UpdateCheck.IsNewer(AppInfo.Version, r.Version)) { _update = r; Render(); }
+        if (r is not null && UpdateCheck.IsNewer(AppInfo.Version, r.Version)) { _update = r; RenderSoon(); }
     }
 
     /// <summary>Read the sensors every second, off the UI thread.</summary>
@@ -151,7 +165,7 @@ public partial class MainWindow : Window
             {
                 if (error is not null) Log.Warn($"Sensors: {error}");
                 _sensorError = error;
-                Render();
+                RenderSoon();
             }
             await Task.Delay(Math.Max(100, 1000 - (int)sw.ElapsedMilliseconds));
         }
@@ -213,7 +227,7 @@ public partial class MainWindow : Window
         foreach (var (name, check) in Scanner.Checks)
         {
             _scanningCheck = name;
-            Render();
+            RenderSoon();
             var options = _options;
             _results[name] = await Task.Run(() => Scanner.Run(name, check, options));
         }
@@ -225,7 +239,8 @@ public partial class MainWindow : Window
         L.Apply();
         _scanTime = DateTime.Now.ToString("HH:mm");
         ScanButton.IsEnabled = true;
-        Render();
+        RenderSoon();
+        foreach (var nya in new[] { BarNya.Content, _heroNya }.OfType<UIElement>()) Motion.Hop(nya);
     }
 
     async void ScanButton_Click(object sender, RoutedEventArgs e) => await ScanAsync();
@@ -235,9 +250,12 @@ public partial class MainWindow : Window
     void Open(string page)
     {
         // A check that belongs to a part opens that part's page
+        string before = _page;
         _page = page switch { "Temperature" => HwPrefix + "cpu", "Storage" => StoragePage, _ => page };
         PageView.ScrollToTop();
+        _enter = _page != before;
         Render();
+        _enter = false;
     }
 
     void Render()
@@ -250,60 +268,233 @@ public partial class MainWindow : Window
         if (_scanning && !_pawKneading) Paw.Knead(_paw);
         else if (!_scanning && _pawKneading) Paw.Stop(_paw, done: true);
         _pawKneading = _scanning;
+        // A page comes in when it is opened; the first one when the intro makes way for it
+        int untilReveal = (int)(_revealAt - DateTime.Now).TotalMilliseconds;
+        _enterDelay = _enter ? 0 : untilReveal > 0 ? untilReveal : null;
+        SetWindowButtons();
         RenderNotices();
         RenderSidebar();
         RenderPage(summary);
+        RenderBar(summary);
         RefreshCharts();
+        if (_enterDelay is not int wait || !Motion.On) return;
+        Motion.EnterParts(PageHost, 0, 46, wait);
+        _quietUntil = DateTime.Now.AddMilliseconds(wait + 950);
+    }
+
+    // ---------------- Window, bar, movement ----------------
+
+    const double LogoSize = 30;
+    bool _enter;
+    int? _enterDelay;
+    DateTime _revealAt;
+    UIElement? _heroNya;
+    Button? _sizeButton;
+    (string, string) _frameFor;
+
+    DateTime _quietUntil;
+    DispatcherTimer? _later;
+
+    /// <summary>Render for work in the background: waits while a page is still coming in, so its movement is not cut off.</summary>
+    void RenderSoon()
+    {
+        var wait = _quietUntil - DateTime.Now;
+        if (wait <= TimeSpan.Zero || DateTime.Now < _revealAt) { Render(); return; }
+        if (_later is not null) return;
+        _later = new DispatcherTimer { Interval = wait };
+        _later.Tick += (_, _) => { _later?.Stop(); _later = null; Render(); };
+        _later.Start();
+    }
+
+    /// <summary>The intro, once.</summary>
+    void Greet()
+    {
+        if (!Motion.On) return;
+        _revealAt = DateTime.Now.AddMilliseconds(Intro.RevealMs);
+        var logo = ((Panel)((Button)Brand.Children[0]).Content).Children[0];
+        Cover.Content = new Intro(logo.TranslatePoint(new Point(LogoSize / 2, LogoSize / 2), Root), LogoSize, () => Cover.Content = null);
+        Motion.Enter(Bar, 0, 90, Intro.RevealMs + 250);
+    }
+
+    /// <summary>How the window looks now.</summary>
+    RenderTargetBitmap Picture()
+    {
+        var dpi = VisualTreeHelper.GetDpi(this);
+        var drawing = new DrawingVisual();
+        using (var dc = drawing.RenderOpen())
+            dc.DrawRectangle(new VisualBrush(Root) { ViewboxUnits = BrushMappingMode.Absolute, Viewbox = new Rect(Root.RenderSize) }, null, new Rect(Root.RenderSize));
+        var image = new RenderTargetBitmap((int)Math.Ceiling(Root.ActualWidth * dpi.DpiScaleX), (int)Math.Ceiling(Root.ActualHeight * dpi.DpiScaleY), dpi.PixelsPerInchX, dpi.PixelsPerInchY, PixelFormats.Pbgra32);
+        image.Render(drawing);
+        image.Freeze();
+        return image;
+    }
+
+    /// <summary>Theme, minimize, maximize, close. Made again only after another language or theme.</summary>
+    void SetWindowButtons()
+    {
+        if (_frameFor == (L.Code, Theme.Name)) return;
+        _frameFor = (L.Code, Theme.Name);
+        BarHome.Content = Ui.IconButton("\uE80F", L.T("Overview", "Ringkasan"), () => Open(Overview));
+        _sizeButton = Ui.IconButton("", "", () => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized);
+        WindowButtons.Children.Clear();
+        WindowButtons.Children.Add(Ui.IconButton("\uE790", L.T("Change theme", "Ganti tema"), () => SetTheme(Theme.Next)));
+        WindowButtons.Children.Add(Ui.IconButton("\uE921", L.T("Minimize", "Kecilkan"), () => WindowState = WindowState.Minimized));
+        WindowButtons.Children.Add(_sizeButton);
+        WindowButtons.Children.Add(Ui.IconButton("\uE8BB", L.T("Close", "Tutup"), Close));
+        foreach (Button b in WindowButtons.Children)
+        {
+            ((TextBlock)b.Content).FontSize = b == WindowButtons.Children[0] ? 15 : 11;
+            b.Focusable = false;
+            System.Windows.Shell.WindowChrome.SetIsHitTestVisibleInChrome(b, true);
+        }
+        FitFrame();
+    }
+
+    void FitFrame()
+    {
+        bool full = WindowState == WindowState.Maximized;
+        // Windows places a maximized window a little outside the screen on every side
+        Root.Margin = full ? new Thickness(SystemParameters.WindowResizeBorderThickness.Left + 4) : default;
+        if (_sizeButton is null) return;
+        ((TextBlock)_sizeButton.Content).Text = full ? "\uE923" : "\uE922";
+        string name = full ? L.T("Restore size", "Kembalikan ukuran") : L.T("Maximize", "Besarkan");
+        _sizeButton.ToolTip = name;
+        System.Windows.Automation.AutomationProperties.SetName(_sizeButton, name);
+    }
+
+    void RenderBar(Summary? s)
+    {
+        ((Button)BarHome.Content).IsEnabled = _page != Overview;
+        var nya = new Grid { Width = 34, Height = 32 };
+        nya.Children.Add(NyaView.Face(Nya.MoodFor(s?.Level, _scanning || s is null), 30));
+        if (s is not null)
+        {
+            var sign = Ui.Icon(s.Level, 14);
+            (sign.HorizontalAlignment, sign.VerticalAlignment) = (HorizontalAlignment.Right, VerticalAlignment.Bottom);
+            nya.Children.Add(sign);
+        }
+        BarNya.Content = nya;
+        BarTitle.Text = s?.Title ?? (_scanning ? L.T($"Scanning {Scanner.Title(_scanningCheck)}…", $"Memindai {Scanner.Title(_scanningCheck)}…") : L.T("Not scanned yet", "Belum dipindai"));
+        BarTitle.ToolTip = BarTitle.Text;
+        BarText.Text = s is not null && _scanTime is not null ? L.T($"Scanned at {_scanTime}", $"Dipindai {_scanTime}") : "";
+        BarTrack.Visibility = _scanning ? Visibility.Visible : Visibility.Collapsed;
+        double part = (_results.Count + 0.5) / (Scanner.Checks.Count() + 0.5), width = ((FrameworkElement)BarTitle.Parent).Width * (_scanning ? part : 0);
+        if (Motion.On && _scanning) BarFill.BeginAnimation(WidthProperty, new System.Windows.Media.Animation.DoubleAnimation(width, TimeSpan.FromMilliseconds(500)));
+        else
+        {
+            BarFill.BeginAnimation(WidthProperty, null);
+            BarFill.Width = width;
+        }
     }
 
     // ---------------- Sidebar ----------------
 
+    Button? _navSelected;
+    string _navOpen = "";
+    double _pillY = double.NaN;
+
+    bool InHardware => _page is HardwarePageKey or Live || _page.StartsWith(HwPrefix) || _page.StartsWith(ChartPrefix);
+    bool InLogs => _page == ChecksPageKey || IsCheckPage;
+    bool InTools => _page == ToolsPage || IsToolPage;
+
+    /// <summary>The four parts, with the tree of the open one under it.</summary>
     void RenderSidebar()
     {
+        _navSelected = null;
         Brand.Children.Clear();
         // Logo: Janitor Nya's always-happy face (not a status icon, so nobody reads it as "healthy")
-        Brand.Children.Add(NyaView.Face(Mood.Happy, 28));
+        var logo = new StackPanel { Orientation = Orientation.Horizontal };
+        logo.Children.Add(NyaView.Face(Mood.Happy, LogoSize));
         if (!_compact)
         {
             var name = Ui.T("", 16, weight: FontWeights.SemiBold, margin: new Thickness(10, 0, 0, 0), wrap: false);
             name.Inlines.Add(new System.Windows.Documents.Run("Nya") { Foreground = Ui.Accent });
             name.Inlines.Add(new System.Windows.Documents.Run(AppInfo.Name[3..]));
             name.VerticalAlignment = VerticalAlignment.Center;
-            Brand.Children.Add(name);
+            logo.Children.Add(name);
         }
+        var brand = Motion.Press(new Button { Content = logo, Style = (Style)FindResource("NavItem"), Padding = new Thickness(_compact ? 0 : 8, 4, _compact ? 0 : 14, 4), HorizontalAlignment = _compact ? HorizontalAlignment.Center : HorizontalAlignment.Left });
+        brand.ToolTip = L.T("Overview", "Ringkasan");
+        System.Windows.Automation.AutomationProperties.SetName(brand, L.T("Nyanitor, go to Overview", "Nyanitor, ke Ringkasan"));
+        System.Windows.Shell.WindowChrome.SetIsHitTestVisibleInChrome(brand, true); // part of it is in the strip that moves the window
+        brand.Click += (_, _) => Open(Overview);
+        Brand.Children.Add(brand);
 
         Nav.Children.Clear();
         Nav.Children.Add(NavItem(Overview, Ui.Glyph("\uE80F"), L.T("Overview", "Ringkasan"), _page is Overview or Advice));
-        Nav.Children.Add(NavItem(HardwarePageKey, Ui.Glyph("\uE7F4"), "Hardware", _page == HardwarePageKey));
-        if (!_compact) HardwareTree();
-        // Checks: a line icon like the others, with a small dot in the worst status colour once there are results
-        var checksIcon = new Grid { Width = 18, Height = 18 };
-        checksIcon.Children.Add(Ui.Glyph("\uE9D5"));
-        if (_results.Count > 0 && !_scanning && _results.Where(r => LogChecks.Contains(r.Key)).Select(r => r.Value.Level).DefaultIfEmpty(Level.Ok).Aggregate(LevelText.Max) is var worst && worst != Level.Ok)
-            checksIcon.Children.Add(new System.Windows.Shapes.Ellipse
+        // A closed part shows the worst status inside it as a dot
+        bool tree = !_compact;
+        Nav.Children.Add(NavItem(HardwarePageKey, WithDot("\uE7F4", tree && InHardware ? null : Worst("Temperature", "Storage")), "Hardware", tree ? _page == HardwarePageKey : InHardware));
+        int at = Nav.Children.Count;
+        if (tree && InHardware) HardwareTree();
+        Nav.Children.Add(NavItem(ChecksPageKey, WithDot("\uE9D5", tree && InLogs ? null : Worst(LogChecks)), L.T("Logs", "Log"), tree ? _page == ChecksPageKey : InLogs));
+        if (tree && InLogs)
+        {
+            at = Nav.Children.Count;
+            for (int i = 0; i < LogChecks.Length; i++)
             {
-                Width = 8, Height = 8, Fill = Ui.Color(worst), Stroke = Theme.P.SideBg, StrokeThickness = 1.5,
-                HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, -2, -1),
-            });
-        Nav.Children.Add(NavItem(ChecksPageKey, checksIcon, L.T("Logs", "Log"), _page == ChecksPageKey || (_compact && IsCheckPage)));
-        var checks = LogChecks;
-        if (!_compact)
-            for (int i = 0; i < checks.Length; i++)
-            {
-                string name = checks[i];
+                string name = LogChecks[i];
                 Level? lv = _results.TryGetValue(name, out var res) && !_scanning ? res.Level : null;
                 var dot = new System.Windows.Shapes.Ellipse { Width = 8, Height = 8, Fill = lv is Level l ? Ui.Color(l) : Brushes.Transparent, Stroke = lv is null ? Ui.Faint : null, StrokeThickness = 1, VerticalAlignment = VerticalAlignment.Center };
-                Nav.Children.Add(TreeItem(name, dot, Scanner.Title(name), _page == name, [], i == checks.Length - 1));
+                Nav.Children.Add(TreeItem(name, dot, Scanner.Title(name), _page == name, [], i == LogChecks.Length - 1));
             }
-        // Tools: speed test, stress test, memory test (the report is a box on the Tools page)
-        Nav.Children.Add(NavItem(ToolsPage, Ui.Glyph("\uE90F"), L.T("Tools", "Alat"), _page == ToolsPage || (_compact && IsToolPage)));
-        if (!_compact) ToolsTree();
-        // Hardware tree: the motherboard, the parts on it, then the live charts
-        if (_compact)
-            ((Button)Nav.Children[1]).Background = _page is HardwarePageKey or Live || _page.StartsWith(HwPrefix) || _page.StartsWith(ChartPrefix) ? Ui.NavSelected : Brushes.Transparent;
+        }
+        // Tools: speed test, stress test, memory test (the report is a box on the Tools page). The dot means a test is running
+        bool busy = _benchCts is not null || _stress is not null;
+        Nav.Children.Add(NavItem(ToolsPage, WithDot("\uE90F", null, busy && !(tree && InTools) ? Ui.Accent : null), L.T("Tools", "Alat"), tree ? _page == ToolsPage : InTools));
+        if (tree && InTools)
+        {
+            at = Nav.Children.Count;
+            ToolsTree();
+        }
 
         NavBottom.Children.Clear();
         NavBottom.Children.Add(NavItem(SettingsPage, Ui.Glyph("\uE713"), L.T("Settings", "Pengaturan"), _page == SettingsPage));
+
+        MovePill(animate: true);
+        string open = !tree ? "" : InHardware ? "hardware" : InLogs ? "logs" : InTools ? "tools" : "";
+        if (open != _navOpen && open != "")
+            for (int i = at, wait = 0; i < Nav.Children.Count && Nav.Children[i] is Grid row; i++, wait += 25) Motion.Enter(row, 0, -14, wait);
+        _navOpen = open;
+    }
+
+    Level? Worst(params string[] checks)
+    {
+        if (_scanning) return null;
+        var levels = checks.Where(_results.ContainsKey).Select(c => _results[c].Level).ToList();
+        return levels.Count == 0 ? null : levels.Aggregate(LevelText.Max);
+    }
+
+    static Grid WithDot(string glyph, Level? level, Brush? color = null)
+    {
+        var g = new Grid { Width = 18, Height = 18 };
+        g.Children.Add(Ui.Glyph(glyph));
+        if (level is Level l && l != Level.Ok) color = Ui.Color(l);
+        if (color is not null)
+            g.Children.Add(new System.Windows.Shapes.Ellipse
+            {
+                Width = 8, Height = 8, Fill = color, Stroke = Theme.P.SideBg, StrokeThickness = 1.5,
+                HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, -2, -1),
+            });
+        return g;
+    }
+
+    /// <summary>Puts the colored pill behind the open page's item.</summary>
+    void MovePill(bool animate)
+    {
+        if (_navSelected is not { } b) return;
+        Side.UpdateLayout();
+        if (b.ActualHeight == 0) return; // not on screen yet; the sidebar says when it is
+        // The place in the layout, without the movement the item may be making
+        var at = new Vector();
+        for (Visual v = b; v != Side; v = (Visual)VisualTreeHelper.GetParent(v)) at += VisualTreeHelper.GetOffset(v);
+        bool inMenu = Nav.IsAncestorOf(b);
+        double top = NavScroll.TranslatePoint(default, Side).Y;
+        Pill.Visibility = !inMenu || (at.Y + b.ActualHeight > top && at.Y < top + NavScroll.ActualHeight) ? Visibility.Visible : Visibility.Hidden;
+        (Pill.Width, Pill.Height, Pill.Margin) = (b.ActualWidth, b.ActualHeight, new Thickness(at.X, 0, 0, 0));
+        if (at.Y == _pillY) return;
+        Motion.SlideTo(Pill, at.Y, animate && !double.IsNaN(_pillY));
+        _pillY = at.Y;
     }
 
     /// <summary>Hardware in the sidebar, as a tree: Motherboard ▸ CPU, GPU, RAM, drives, network, Windows; then Live charts.</summary>
@@ -364,8 +555,10 @@ public partial class MainWindow : Window
         var b = new Button
         {
             Style = (Style)FindResource("NavItem"), Content = sp, Padding = new Thickness(8, 5, 8, 5), Margin = new Thickness(0),
-            Background = selected ? Ui.NavSelected : Brushes.Transparent, HorizontalContentAlignment = HorizontalAlignment.Left,
+            HorizontalContentAlignment = HorizontalAlignment.Left,
         };
+        Motion.Press(b);
+        if (selected) _navSelected = b;
         System.Windows.Automation.AutomationProperties.SetName(b, text);
         b.Click += (_, _) => Open(page);
 
@@ -393,10 +586,11 @@ public partial class MainWindow : Window
         {
             Style = (Style)FindResource("NavItem"),
             Content = sp,
-            Background = selected ? Ui.NavSelected : Brushes.Transparent,
             HorizontalContentAlignment = _compact ? HorizontalAlignment.Center : HorizontalAlignment.Left,
             ToolTip = _compact ? text : null,
         };
+        Motion.Press(b);
+        if (selected) _navSelected = b;
         System.Windows.Automation.AutomationProperties.SetName(b, text);
         b.Click += (_, _) => Open(page);
         return b;
@@ -411,13 +605,16 @@ public partial class MainWindow : Window
         _charts.Clear();
         _chartDetail = null;
         _liveRefresh = null;
+        _heroNya = null;
         TitleBadge.Content = null;
         HeaderTools.Content = null;
-        BackButton.Content = _page.StartsWith(ChartPrefix) ? L.T("← Live charts", "← Grafik live")
-            : _page.StartsWith(HwPrefix) ? L.T("← Hardware", "← Hardware")
-            : IsCheckPage ? L.T("← Logs", "← Log")
-            : IsToolPage ? L.T("← Tools", "← Alat")
-            : L.T("← Overview", "← Ringkasan");
+        string back = _page.StartsWith(ChartPrefix) ? L.T("Live charts", "Grafik live")
+            : _page.StartsWith(HwPrefix) ? L.T("Hardware", "Hardware")
+            : IsCheckPage ? L.T("Logs", "Log")
+            : IsToolPage ? L.T("Tools", "Alat")
+            : L.T("Overview", "Ringkasan");
+        BackButton.ToolTip = back = L.T("Back to ", "Kembali ke ") + back;
+        System.Windows.Automation.AutomationProperties.SetName(BackButton, back);
         BackButton.Visibility = _page.StartsWith(ChartPrefix) || _page.StartsWith(HwPrefix) || IsCheckPage || IsToolPage || _page == Advice ? Visibility.Visible : Visibility.Collapsed;
         HwComponent? hw = _page.StartsWith(HwPrefix) ? _hardware?.FirstOrDefault(h => HwPrefix + h.Key == _page) : null;
 
@@ -427,7 +624,7 @@ public partial class MainWindow : Window
         {
             PageTitle.Text = L.T("Overview", "Ringkasan");
             PageHost.Children.Add(OverviewPage.Build(summary, _results, _scanning, _scanningCheck, _scanTime, Open,
-                _hardware, _samples, _gridCols >= 3 ? 5 : _gridCols == 2 ? 3 : 2, out var refresh));
+                _hardware, _samples, _enterDelay, out var refresh, out _heroNya));
             _liveRefresh = refresh;
             var save = new Button { Content = L.T("Save report", "Simpan laporan"), Style = (Style)FindResource("GhostButton"), FontSize = 13, Padding = new Thickness(12, 6, 12, 6), IsEnabled = !_scanning };
             save.Click += (_, _) => SaveReport();
@@ -498,12 +695,12 @@ public partial class MainWindow : Window
             PageTitle.Text = "Hardware";
             HeaderTools.Content = RangePicker();
             PageHost.Children.Add(HardwareTabs(live: true));
-            var grid = new System.Windows.Controls.Primitives.UniformGrid { Columns = _monitorCols };
+            var grid = new System.Windows.Controls.Primitives.UniformGrid { Columns = _monitorCols, Margin = new Thickness(-6, -2, -6, 0) };
             for (int i = 0; i < LiveMonitor.Charts.Length; i++)
             {
                 var tile = new ChartTile(i, _samples);
                 _charts.Add(tile);
-                var b = new Button { Content = tile, Style = (Style)FindResource("Tile") };
+                var b = Motion.Press(new Button { Content = tile, Style = (Style)FindResource("Tile") }, hover: 1.015);
                 System.Windows.Automation.AutomationProperties.SetName(b, LiveMonitor.Charts[i].Title);
                 string key = ChartPrefix + LiveMonitor.Charts[i].Key;
                 b.Click += (_, _) => Open(key);
@@ -609,57 +806,82 @@ public partial class MainWindow : Window
 
     UIElement SettingsCard()
     {
-        var sp = new StackPanel();
-        sp.Children.Add(Ui.T("Language / Bahasa", 13.5, weight: FontWeights.SemiBold, margin: new Thickness(0, 0, 0, 6)));
+        static StackPanel Group(string title, params UIElement[] parts)
+        {
+            var sp = new StackPanel();
+            sp.Children.Add(Ui.T(title, 15, weight: FontWeights.SemiBold, margin: new Thickness(0, 0, 0, 10)));
+            foreach (var p in parts) sp.Children.Add(p);
+            return sp;
+        }
+
+        var themes = new WrapPanel { Margin = new Thickness(0, 0, -8, -8) };
+        foreach (string name in Prefs.Themes) themes.Children.Add(ThemeButton(name));
+
         var lang = new ComboBox { FontSize = 13, Width = 200, HorizontalAlignment = HorizontalAlignment.Left, IsEnabled = !_scanning };
         foreach (var (code, name) in L.Languages)
             lang.Items.Add(new ComboBoxItem { Content = name, Tag = code, IsSelected = code == L.Code });
         lang.SelectionChanged += async (_, _) => { if (lang.SelectedItem is ComboBoxItem { Tag: string code }) await SetLanguageAsync(code); };
-        sp.Children.Add(lang);
 
-        sp.Children.Add(Ui.T(L.T("Theme", "Tema"), 13.5, weight: FontWeights.SemiBold, margin: new Thickness(0, 18, 0, 6)));
-        var theme = new ComboBox { FontSize = 13, Width = 200, HorizontalAlignment = HorizontalAlignment.Left };
-        foreach (var (key, label) in new[] { ("Midnight", L.T("Midnight (dark)", "Midnight (gelap)")), ("Classic", L.T("Classic (light)", "Classic (terang)")) })
-            theme.Items.Add(new ComboBoxItem { Content = label, Tag = key, IsSelected = key == Theme.Name });
-        theme.SelectionChanged += (_, _) => { if (theme.SelectedItem is ComboBoxItem { Tag: string key } && key != Theme.Name) SetTheme(key); };
-        sp.Children.Add(theme);
-
-        sp.Children.Add(Ui.T(L.T("Updates", "Update"), 13.5, weight: FontWeights.SemiBold, margin: new Thickness(0, 18, 0, 6)));
         var upd = new CheckBox
         {
-            Content = L.T("Check for a new version when Nyanitor starts", "Cek versi baru saat Nyanitor dibuka"),
-            IsChecked = Prefs.Current.CheckUpdates, Foreground = Ui.Text, FontSize = 13,
+            Content = Ui.T(L.T("Check for a new version when Nyanitor starts", "Cek versi baru saat Nyanitor dibuka"), 13),
+            IsChecked = Prefs.Current.CheckUpdates, Style = (Style)FindResource("Check"), FontWeight = FontWeights.Normal,
         };
         upd.Click += (_, _) => Prefs.Update(p => p with { CheckUpdates = upd.IsChecked == true });
-        sp.Children.Add(upd);
-        sp.Children.Add(Ui.T(L.T($"Asks github.com/{AppInfo.Repo} for the latest release. Nothing about your PC is sent; nothing is downloaded by itself. You have version {AppInfo.Version}.",
-                                 $"Bertanya ke github.com/{AppInfo.Repo} soal rilis terbaru. Tidak ada data PC yang dikirim; tidak ada yang diunduh otomatis. Versimu: {AppInfo.Version}."),
-                             12.5, Ui.Muted, margin: new Thickness(22, 4, 0, 0)));
 
-        var about = new Button
+        Button Ghost(string text, Action click)
         {
-            Content = L.T("About & licenses", "Tentang & lisensi"), Style = (Style)FindResource("GhostButton"), FontSize = 13,
-            Padding = new Thickness(12, 6, 12, 6), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 18, 0, 0),
-        };
-        about.Click += (_, _) => ShowAbout();
-        var log = new Button
+            var b = Motion.Press(new Button { Content = text, Style = (Style)FindResource("GhostButton"), FontSize = 13, Padding = new Thickness(14, 7, 14, 7), Margin = new Thickness(0, 0, 8, 0), HorizontalAlignment = HorizontalAlignment.Left });
+            b.Click += (_, _) => click();
+            return b;
+        }
+
+        var left = new StackPanel();
+        left.Children.Add(Ui.Card(Group(L.T("Theme", "Tema"), themes)));
+        left.Children.Add(Ui.Card(Group("Language / Bahasa", lang)));
+        var right = new StackPanel();
+        right.Children.Add(Ui.Card(Group(L.T("Updates", "Update"), upd,
+            Ui.T(L.T($"Asks github.com/{AppInfo.Repo} for the latest release. Nothing about your PC is sent; nothing is downloaded by itself. You have version {AppInfo.Version}.",
+                     $"Bertanya ke github.com/{AppInfo.Repo} soal rilis terbaru. Tidak ada data PC yang dikirim; tidak ada yang diunduh otomatis. Versimu: {AppInfo.Version}."),
+                 12.5, Ui.Muted, margin: new Thickness(30, 6, 0, 0)))));
+        right.Children.Add(Ui.Card(Group("Log",
+            Ui.T(L.T("The log (nyanitor.log) records errors and checks that couldn't be read. Attach it when you report a bug; your Windows user name and PC name are left out.",
+                     "Log (nyanitor.log) mencatat error dan pemeriksaan yang gagal dibaca. Lampirkan saat melaporkan bug; nama user Windows dan nama PC tidak ikut tercatat."),
+                 12.5, Ui.Muted, margin: new Thickness(0, 0, 0, 10)),
+            Ghost(L.T("Open log folder", "Buka folder log"), OpenLogFolder))));
+        right.Children.Add(Ui.Card(Group(AppInfo.Name, Ghost(L.T("About & licenses", "Tentang & lisensi"), ShowAbout))));
+
+        var columns = new System.Windows.Controls.Primitives.UniformGrid { Columns = _gridCols >= 2 ? 2 : 1, Margin = new Thickness(-7, 0, -7, 0) };
+        foreach (var side in new[] { left, right })
         {
-            Content = L.T("Open log folder", "Buka folder log"), Style = (Style)FindResource("GhostButton"), FontSize = 13,
-            Padding = new Thickness(12, 6, 12, 6), Margin = new Thickness(8, 0, 0, 0),
-        };
-        log.Click += (_, _) => OpenLogFolder();
-        about.Margin = new Thickness(0);
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 18, 0, 0) };
-        buttons.Children.Add(about);
-        buttons.Children.Add(log);
-        sp.Children.Add(buttons);
-        sp.Children.Add(Ui.T(L.T("The log (nyanitor.log) records errors and checks that couldn't be read. Attach it when you report a bug; your Windows user name and PC name are left out.",
-                                 "Log (nyanitor.log) mencatat error dan pemeriksaan yang gagal dibaca. Lampirkan saat melaporkan bug; nama user Windows dan nama PC tidak ikut tercatat."),
-                             12.5, Ui.Muted, margin: new Thickness(0, 8, 0, 0)));
-        return Ui.Card(sp);
+            side.Margin = new Thickness(7, 0, 7, 0);
+            columns.Children.Add(side);
+        }
+        return columns;
     }
 
-    static void OpenLogFolder()
+    /// <summary>A small window in the colors of a theme; click to use it.</summary>
+    Button ThemeButton(string name)
+    {
+        var c = Theme.Get(name);
+        var parts = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        foreach (var (width, color, line) in new[] { (30.0, c.Card, 1), (14.0, c.Accent, 0), (14.0, c.Accent2, 0) })
+            parts.Children.Add(new Border { Width = width, Height = 14, CornerRadius = new CornerRadius(7), Background = color, BorderBrush = c.CardBorder, BorderThickness = new Thickness(line), Margin = new Thickness(3, 0, 3, 0) });
+        bool chosen = name == Theme.Name;
+        var label = Ui.T(name, 12.5, weight: chosen ? FontWeights.SemiBold : FontWeights.Normal, margin: new Thickness(0, 6, 0, 0));
+        label.HorizontalAlignment = HorizontalAlignment.Center;
+        var sp = new StackPanel();
+        sp.Children.Add(new Border { Width = 94, Height = 32, CornerRadius = new CornerRadius(10), Background = c.Bg, BorderBrush = c.CardBorder, BorderThickness = new Thickness(1), Child = parts });
+        sp.Children.Add(label);
+        var b = Motion.Press(new Button { Content = sp, Style = (Style)FindResource("GhostButton"), Padding = new Thickness(6, 6, 6, 5), Margin = new Thickness(0, 0, 8, 8) });
+        if (chosen) b.BorderBrush = Ui.Accent;
+        System.Windows.Automation.AutomationProperties.SetName(b, name);
+        b.Click += (_, _) => { if (name != Theme.Name) SetTheme(name); };
+        return b;
+    }
+
+    static void OpenLogFolder
+()
     {
         try
         {
@@ -729,7 +951,7 @@ public partial class MainWindow : Window
                 Clipboard.SetText(code);
                 copy.Content = L.T("Copied ✓", "Tersalin ✓");
             };
-            sp.Children.Add(new Border { CornerRadius = new CornerRadius(6), ClipToBounds = true, Child = box });
+            sp.Children.Add(new Border { CornerRadius = new CornerRadius(14), ClipToBounds = true, Child = box });
             sp.Children.Add(copy);
         }
 
@@ -843,7 +1065,7 @@ public partial class MainWindow : Window
         };
         var about = new Window { Title = L.T($"About {AppInfo.Name}", $"Tentang {AppInfo.Name}"), Owner = this, Width = 640, Height = 560, Content = box,
                                  FontFamily = FontFamily, FontSize = 13, WindowStartupLocation = WindowStartupLocation.CenterOwner };
-        about.SourceInitialized += (_, _) => Theme.DarkTitleBar(about);
+        about.SourceInitialized += (_, _) => Theme.Frame(about);
         about.ShowDialog();
     }
 
@@ -881,6 +1103,7 @@ public partial class MainWindow : Window
             Root.Arrange(new Rect(0, 0, width, height));
             Root.UpdateLayout();
             ApplyFit();
+            MovePill(animate: false);
         }
 
         var bmp = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);

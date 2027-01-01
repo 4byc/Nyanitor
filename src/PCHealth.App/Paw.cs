@@ -51,12 +51,10 @@ static class Paw
         return ((ScaleTransform)g.Children[0], (RotateTransform)g.Children[1], (TranslateTransform)g.Children[2]);
     }
 
-    static bool Motion => SystemParameters.ClientAreaAnimation;
-
     /// <summary>Kneading loop: a press every half second, leaning left then right.</summary>
     public static void Knead(Path paw)
     {
-        if (!Motion) return;
+        if (!Motion.On) return;
         var (s, r, t) = Parts(paw);
         var press = TimeSpan.FromMilliseconds(500);
         var ease = new SineEase { EasingMode = EasingMode.EaseInOut };
@@ -85,7 +83,7 @@ static class Paw
         s.BeginAnimation(ScaleTransform.ScaleXProperty, null);
         r.BeginAnimation(RotateTransform.AngleProperty, null);
         t.BeginAnimation(TranslateTransform.YProperty, null);
-        if (!done || !Motion) return;
+        if (!done || !Motion.On) return;
         var pop = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromMilliseconds(420) };
         pop.KeyFrames.Add(new EasingDoubleKeyFrame(1.35, KeyTime.FromPercent(0.4), new BackEase { EasingMode = EasingMode.EaseOut }));
         pop.KeyFrames.Add(new EasingDoubleKeyFrame(1, KeyTime.FromPercent(1), new SineEase()));

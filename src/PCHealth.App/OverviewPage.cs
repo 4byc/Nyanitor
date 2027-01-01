@@ -5,20 +5,23 @@ using PCHealth.Core;
 namespace PCHealth.App;
 
 /// <summary>
-/// Overview = the dashboard: (1) the big verdict, (2) live tiles (CPU, GPU, RAM, Storage, Logs) that open their page,
-/// (3) the few things worth doing. The details live in Hardware and Logs, not here.
+/// Overview = the dashboard: (1) a wide tile with Nya and the verdict, (2) live tiles (CPU, GPU, RAM, Storage, Logs,
+/// Network) that open their page, (3) the few things worth doing. The details live in Hardware and Logs, not here.
 /// </summary>
 static class OverviewPage
 {
     const int MaxUrgent = 3;
 
+    /// <param name="enterDelay">When the page is being opened: how long until its parts come in. Otherwise null.</param>
     public static UIElement Build(Summary? s, IReadOnlyDictionary<string, CheckResult> results,
                                   bool scanning, string? scanningCheck, string? scanTime, Action<string> open,
-                                  IReadOnlyList<HwComponent>? hw, IReadOnlyList<LiveSample> samples, int columns, out Action refresh)
+                                  IReadOnlyList<HwComponent>? hw, IReadOnlyList<LiveSample> samples, int? enterDelay, out Action refresh, out UIElement nya)
     {
         var page = new StackPanel();
-        page.Children.Add(Hero(s, scanning, scanningCheck, scanTime));
-        page.Children.Add(Tiles(results, scanning, hw, samples, columns, open, out refresh));
+        var grid = new TileGrid();
+        grid.Add(Hero(s, scanning, scanningCheck, scanTime, open, out nya), wide: true);
+        AddTiles(grid, results, scanning, hw, samples, enterDelay, open, out refresh);
+        page.Children.Add(grid);
 
         if (s is not null)
         {
@@ -43,120 +46,134 @@ static class OverviewPage
         return page;
     }
 
-    /// <summary>The dashboard tiles: one big live number or status each, updated every second.</summary>
-    static UIElement Tiles(IReadOnlyDictionary<string, CheckResult> results, bool scanning, IReadOnlyList<HwComponent>? hw,
-                           IReadOnlyList<LiveSample> samples, int columns, Action<string> open, out Action refresh)
+    /// <summary>A tile: small name on top, a picture, and a line below it.</summary>
+    static TextBlock Tile(TileGrid grid, string name, FrameworkElement picture, string text, Level? health, Action open)
     {
-        var grid = new System.Windows.Controls.Primitives.UniformGrid { Columns = columns, Margin = new Thickness(-5, 12, -5, 0) };
+        var head = new DockPanel();
+        if (health is Level h && h != Level.Ok)
+        {
+            var dot = Ui.Dot(h, 9);
+            dot.ToolTip = LevelText.Label(h);
+            DockPanel.SetDock(dot, Dock.Right);
+            head.Children.Add(dot);
+        }
+        head.Children.Add(Ui.T(name, 15, weight: FontWeights.SemiBold, wrap: false));
+        var line = Ui.T(text, 12.5, Ui.Muted, wrap: false);
+        line.HorizontalAlignment = HorizontalAlignment.Center;
+        var body = new DockPanel();
+        DockPanel.SetDock(head, Dock.Top);
+        DockPanel.SetDock(line, Dock.Bottom);
+        body.Children.Add(head);
+        body.Children.Add(line);
+        picture.Margin = new Thickness(0, 8, 0, 8);
+        body.Children.Add(picture);
+        grid.Add(Button(body, name, picture, open));
+        return line;
+    }
+
+    static Button Button(UIElement body, string name, UIElement picture, Action open)
+    {
+        var b = Motion.Press(new Button { Content = body, Style = (Style)Application.Current.FindResource("Tile"), Margin = new Thickness(0) }, hover: 1.025);
+        b.MouseEnter += (_, _) => Motion.Size(picture, 1.07, 320);
+        b.MouseLeave += (_, _) => Motion.Size(picture, 1, 260);
+        System.Windows.Automation.AutomationProperties.SetName(b, name);
+        b.Click += (_, _) => open();
+        return b;
+    }
+
+    /// <summary>The live numbers are updated every second through <paramref name="refresh"/>.</summary>
+    static void AddTiles(TileGrid grid, IReadOnlyDictionary<string, CheckResult> results, bool scanning, IReadOnlyList<HwComponent>? hw,
+                         IReadOnlyList<LiveSample> samples, int? enterDelay, Action<string> open, out Action refresh)
+    {
         var updates = new List<Action<LiveSample>>();
+        bool first = true;
         static string N(float? v, string fmt, string unit) => v is float f ? f.ToString(fmt) + unit : "–";
         Level? Check(string name) => !scanning && results.TryGetValue(name, out var r) ? r.Level : null;
 
-        void Tile(string kind, string label, string page, Level? health, Func<LiveSample, (string Big, string Sub)>? live, (string Big, string Sub, Level? Color)? fixedValue)
+        void Ring(string name, string page, Level? health, Func<LiveSample, (float? Value, string Unit, string Line)> read)
         {
-            var sp = new StackPanel();
-            var head = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
-            var icon = PartIcon.Create(kind, 15, Ui.Accent);
-            icon.Margin = new Thickness(0, 0, 8, 0);
-            DockPanel.SetDock(icon, Dock.Left);
-            head.Children.Add(icon);
-            if (health is Level h && h != Level.Ok)
+            var gauge = new Gauge();
+            if (health is Level.Warn or Level.Bad) gauge.Color = Ui.Color(health.Value);
+            var line = Tile(grid, name, gauge, "", health, () => open(page));
+            updates.Add(x =>
             {
-                var dot = new System.Windows.Shapes.Ellipse { Width = 8, Height = 8, Fill = Ui.Color(h), VerticalAlignment = VerticalAlignment.Center, ToolTip = LevelText.Label(h) };
-                DockPanel.SetDock(dot, Dock.Right);
-                head.Children.Add(dot);
-            }
-            head.Children.Add(Ui.T(label, 12.5, Ui.Muted, wrap: false));
-            sp.Children.Add(head);
-            var big = Ui.T("–", 24, Ui.Text, FontWeights.SemiBold, wrap: false);
-            big.TextTrimming = TextTrimming.CharacterEllipsis;
-            var sub = Ui.T("", 12, Ui.Muted, margin: new Thickness(0, 2, 0, 0), wrap: false);
-            sub.TextTrimming = TextTrimming.CharacterEllipsis;
-            sp.Children.Add(big);
-            sp.Children.Add(sub);
-            if (fixedValue is var (fb, fs, fc))
-            {
-                big.Text = fb;
-                sub.Text = fs;
-                if (fc is Level l) big.Foreground = Ui.Color(l);
-            }
-            if (live is not null) updates.Add(x => { var (b, s) = live(x); big.Text = b; sub.Text = s; });
-
-            var btn = new Button { Content = sp, Style = (Style)Application.Current.FindResource("Tile") };
-            System.Windows.Automation.AutomationProperties.SetName(btn, label);
-            btn.Click += (_, _) => open(page);
-            grid.Children.Add(btn);
+                var (value, unit, text) = read(x);
+                // The first value shows at once when the page is only drawn again
+                gauge.Show(N(value, "0", unit), (value ?? 0) / 100, first ? enterDelay + 200 : 0);
+                line.Text = text;
+            });
         }
 
         var ram = hw?.FirstOrDefault(h => h.Kind == "memory");
         int drives = hw?.Count(h => h.Kind == "disk") ?? 0;
-        Tile("cpu", L.T("CPU temperature", "Suhu CPU"), "hw:cpu", Check("Temperature"),
-            x => (N(x.Values[0][0], "0", " °C"), x.Values[0][0] is null
-                ? L.T("Needs admin + PawnIO", "Butuh admin + PawnIO")
-                : L.T($"{N(x.Values[1][0], "0", " %")} load", $"beban {N(x.Values[1][0], "0", " %")}")), null);
-        Tile("gpu", L.T("GPU temperature", "Suhu GPU"), "hw:gpu", null,
-            x => (N(x.Values[0][1], "0", " °C"), L.T($"{N(x.Values[1][1], "0", " %")} load", $"beban {N(x.Values[1][1], "0", " %")}")), null);
-        Tile("memory", L.T("RAM in use", "RAM terpakai"), "hw:memory", null,
-            x => (N(x.Values[4][0], "0", " %"), ram?.Headline ?? ""), null);
-        var storage = Check("Storage");
-        Tile("storage", L.T("Storage", "Penyimpanan"), "hw:storage", storage, null,
-            storage switch
-            {
-                // A status word that fits the tile; "not readable" says why underneath instead
-                Level.Unknown => ("–", L.T("Needs admin rights", "Butuh hak admin"), null),
-                Level sl => (LevelText.Label(sl), L.T(drives == 1 ? "1 drive" : $"{drives} drives", $"{drives} drive"), sl == Level.Ok ? null : sl),
-                null => ("…", L.T(drives == 1 ? "1 drive" : $"{drives} drives", $"{drives} drive"), null),
-            });
-        var logLevels = MainWindow.LogChecks.Select(n => (Name: n, Level: Check(n))).ToList();
-        int issues = logLevels.Count(x => x.Level is Level.Warn or Level.Bad);
-        var worst = logLevels.Select(x => x.Level).OfType<Level>().DefaultIfEmpty(Level.Unknown).Aggregate(LevelText.Max);
-        Tile("logs", L.T("Logs", "Log"), "Checks", logLevels.Any(x => x.Level is not null) ? worst : null, null,
-            (scanning || logLevels.All(x => x.Level is null) ? "…" : issues == 0 ? L.T("All clear", "Aman") : L.T(issues == 1 ? "1 issue" : $"{issues} issues", $"{issues} masalah"),
-             string.Join(", ", logLevels.Where(x => x.Level is Level.Warn or Level.Bad).Select(x => Scanner.Title(x.Name))) is { Length: > 0 } names ? names : L.T("Event Log, BSOD, Drivers", "Event Log, BSOD, Driver"),
-             issues == 0 ? null : worst));
+        Ring(L.T("CPU temperature", "Suhu CPU"), "hw:cpu", Check("Temperature"), x => (x.Values[0][0], "°", x.Values[0][0] is null
+            ? L.T("Needs admin + PawnIO", "Butuh admin + PawnIO")
+            : L.T($"{N(x.Values[1][0], "0", " %")} load", $"Beban {N(x.Values[1][0], "0", " %")}")));
+        Ring(L.T("GPU temperature", "Suhu GPU"), "hw:gpu", null, x => (x.Values[0][1], "°", L.T($"{N(x.Values[1][1], "0", " %")} load", $"Beban {N(x.Values[1][1], "0", " %")}")));
+        Ring(L.T("RAM in use", "RAM terpakai"), "hw:memory", null, x => (x.Values[4][0], "%", ram?.Headline ?? ""));
 
-        refresh = () => { if (samples.Count > 0) foreach (var u in updates) u(samples[^1]); };
+        FrameworkElement Sign(string kind, Level? level) => new Viewbox { Child = new Stage(PartIcon.Create(kind, 46, Ui.Accent), 112, Theme.P.NavSelected, speed: 6, drift: 2).With(level, 28) };
+        var storage = Check("Storage");
+        string count = L.T(drives == 1 ? "1 drive" : $"{drives} drives", $"{drives} drive");
+        // "Not readable" says why instead
+        Tile(grid, L.T("Storage", "Penyimpanan"), Sign("disk", storage),
+             storage switch { null => count, Level.Unknown => L.T("Needs admin rights", "Butuh hak admin"), Level sl => $"{LevelText.Label(sl)} · {count}" }, null, () => open("hw:storage"));
+
+        var logs = MainWindow.LogChecks.Select(n => (Name: n, Level: Check(n))).ToList();
+        int issues = logs.Count(x => x.Level is Level.Warn or Level.Bad);
+        Level? worst = logs.Any(x => x.Level is not null) ? logs.Select(x => x.Level).OfType<Level>().Aggregate(LevelText.Max) : null;
+        Tile(grid, L.T("Logs", "Log"), Sign("logs", worst),
+             worst is null ? "…" : issues == 0 ? L.T("All clear", "Aman")
+                : L.T(issues == 1 ? "1 issue" : $"{issues} issues", $"{issues} masalah") + " · " + string.Join(", ", logs.Where(x => x.Level is Level.Warn or Level.Bad).Select(x => Scanner.Title(x.Name))),
+             null, () => open("Checks"));
+
+        var view = LiveMonitor.BoxChart("network")!;
+        var chart = new LiveChart(view.Chart, samples, view.Series) { Spark = true, Range = TimeSpan.FromMinutes(1) };
+        string network = hw?.FirstOrDefault(h => h.Kind == "network")?.Key is { } key ? "hw:" + key : "Hardware";
+        var speed = Tile(grid, L.T("Network", "Jaringan"), chart, "", null, () => open(network));
+        updates.Add(x =>
+        {
+            speed.Text = $"↓ {N(x.Values[7][0], "0.0", "")}   ↑ {N(x.Values[7][1], "0.0", "")} Mbps";
+            chart.InvalidateVisual();
+        });
+
+        refresh = () =>
+        {
+            if (samples.Count == 0) return;
+            foreach (var u in updates) u(samples[^1]);
+            first = false;
+        };
         refresh();
-        return grid;
     }
 
-    static Border Hero(Summary? s, bool scanning, string? scanningCheck, string? scanTime)
+    static Button Hero(Summary? s, bool scanning, string? scanningCheck, string? scanTime, Action<string> open, out UIElement face)
     {
         var level = s?.Level ?? Level.Unknown;
         string title = s?.Title ?? (scanning ? L.T($"Scanning {Scanner.Title(scanningCheck)}…", $"Memindai {Scanner.Title(scanningCheck)}…") : L.T("Not scanned yet", "Belum dipindai"));
-        string detail = s?.Detail ?? L.T("This takes about a minute. The live charts keep running under Hardware → Live.", "Butuh sekitar satu menit. Grafik live tetap berjalan di Hardware → Live.");
+        string detail = s?.Detail ?? L.T("This takes about a minute. The live numbers keep running.", "Butuh sekitar satu menit. Angka live tetap berjalan.");
 
-        var g = new Grid();
-        g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        g.ColumnDefinitions.Add(new ColumnDefinition());
-        // Janitor Nya with a small status icon in the corner (the icon stays: readable without telling colors apart)
+        // Janitor Nya with a status icon in the corner (the icon stays: readable without telling colors apart)
         var mood = Nya.MoodFor(s?.Level, scanning || s is null);
-        var nya = new Grid { Width = 72, Height = 72, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 0, 18, 0) };
-        nya.Children.Add(NyaView.Face(mood, 64));
-        var badge = Ui.Icon(level, 22);
-        badge.HorizontalAlignment = HorizontalAlignment.Right;
-        badge.VerticalAlignment = VerticalAlignment.Bottom;
-        nya.Children.Add(badge);
-        g.Children.Add(nya);
+        face = NyaView.Face(mood, 84);
+        var stage = new Stage((FrameworkElement)face, 148, Theme.P.AccentSoft, speed: scanning ? 40 : 9).With(s?.Level, 32);
+        stage.Margin = new Thickness(-4, 0, 18, 0);
 
-        var text = new StackPanel();
-        text.Children.Add(Ui.T(title, 22, Ui.Color(level), FontWeights.SemiBold));
-        text.Children.Add(Ui.T(detail, 13.5, margin: new Thickness(0, 4, 0, 0)));
-        var says = Ui.T("“" + Nya.Say(mood, (scanTime ?? "").Sum(ch => ch)) + "”  — Nya", 13, Ui.Accent, margin: new Thickness(0, 8, 0, 0));
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        text.Children.Add(Ui.T(title, 21, Ui.Color(level), FontWeights.SemiBold));
+        var about = Ui.T(detail, 13, margin: new Thickness(0, 5, 0, 0));
+        (about.MaxHeight, about.TextTrimming, about.ToolTip) = (54, TextTrimming.CharacterEllipsis, detail);
+        text.Children.Add(about);
+        var says = Ui.T("“" + Nya.Say(mood, (scanTime ?? "").Sum(ch => ch)) + "”", 12.5, Ui.Accent, margin: new Thickness(0, 7, 0, 0));
         says.FontStyle = FontStyles.Italic;
         text.Children.Add(says);
-        if (s is not null && scanTime is not null)
-            text.Children.Add(Ui.T(L.T($"Scanned at {scanTime}", $"Dipindai {scanTime}"), 12.5, Ui.Muted, margin: new Thickness(0, 6, 0, 0)));
-        Grid.SetColumn(text, 1);
-        g.Children.Add(text);
 
-        return new Border
-        {
-            Background = Ui.Soft(level),
-            CornerRadius = new CornerRadius(12),
-            Padding = new Thickness(22, 20, 22, 20),
-            Child = g,
-        };
+        var body = new DockPanel();
+        DockPanel.SetDock(stage, Dock.Left);
+        body.Children.Add(stage);
+        body.Children.Add(text);
+        var b = Button(body, title, stage, () => open("Advice"));
+        (b.Background, b.BorderBrush) = (Ui.Soft(level), Ui.Soft(level));
+        return b;
     }
 
     /// <summary>Row: icon | name | content | (pill) | ›</summary>

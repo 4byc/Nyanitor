@@ -10,7 +10,7 @@ static class ChecksPage
 {
     public static UIElement Build(IReadOnlyDictionary<string, CheckResult> results, string? scanningCheck, int columns, Action<string> open)
     {
-        var grid = new UniformGrid { Columns = columns };
+        var grid = new UniformGrid { Columns = columns, Margin = new Thickness(-6, 0, -6, 0) };
         foreach (var name in MainWindow.LogChecks)
         {
             results.TryGetValue(name, out var r);
@@ -41,7 +41,7 @@ static class ChecksPage
                     sp.Children.Add(Ui.T(h, 12.5, Ui.Muted, margin: new Thickness(0, 3, 0, 0), wrap: false));
             }
 
-            var b = new Button { Content = sp, Style = (Style)Application.Current.FindResource("Tile"), MinHeight = 120 };
+            var b = Motion.Press(new Button { Content = sp, Style = (Style)Application.Current.FindResource("Tile"), MinHeight = 140, VerticalContentAlignment = VerticalAlignment.Top }, hover: 1.015);
             System.Windows.Automation.AutomationProperties.SetName(b, Scanner.Title(name));
             string n = name;
             b.Click += (_, _) => open(n);

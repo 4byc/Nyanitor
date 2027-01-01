@@ -91,19 +91,21 @@ public partial class MainWindow
         PageTitle.Text = L.T("Tools", "Alat");
         PageHost.Children.Add(Ui.T(L.T("Tests you start yourself. Each one explains what it does before it runs.", "Tes yang kamu jalankan sendiri. Masing-masing menjelaskan apa yang dilakukan sebelum mulai."),
                                    13, Ui.Muted, margin: new Thickness(4, 0, 0, 10)));
-        var grid = new System.Windows.Controls.Primitives.UniformGrid { Columns = _gridCols >= 3 ? 2 : 1, Margin = new Thickness(-5, 0, -5, 0) };
+        var grid = new System.Windows.Controls.Primitives.UniformGrid { Columns = _gridCols >= 3 ? 2 : 1, Margin = new Thickness(-6, 0, -6, 0) };
         void Tile(string kind, string title, string text, string last, Action open)
         {
-            var sp = new StackPanel();
-            var head = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6) };
-            var icon = PartIcon.Create(kind, 16, Ui.Accent);
-            icon.Margin = new Thickness(0, 0, 10, 0);
-            head.Children.Add(icon);
-            head.Children.Add(Ui.T(title, 14.5, Ui.Text, FontWeights.SemiBold, wrap: false));
-            sp.Children.Add(head);
+            var sp = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            sp.Children.Add(Ui.T(title, 17, Ui.Text, FontWeights.SemiBold, new Thickness(0, 0, 0, 4), wrap: false));
             sp.Children.Add(Ui.T(text, 12.5, Ui.Muted));
             if (last.Length > 0) sp.Children.Add(Ui.T(last, 12.5, Ui.Accent2, margin: new Thickness(0, 6, 0, 0)));
-            var b = new Button { Content = sp, Style = (Style)FindResource("Tile") };
+            var picture = new Stage(PartIcon.Create(kind, 38, Ui.Accent), 100, Theme.P.NavSelected, speed: 6, drift: 2) { Margin = new Thickness(0, 0, 18, 0) };
+            var body = new DockPanel { MinHeight = 130 };
+            DockPanel.SetDock(picture, Dock.Left);
+            body.Children.Add(picture);
+            body.Children.Add(sp);
+            var b = Motion.Press(new Button { Content = body, Style = (Style)FindResource("Tile") }, hover: 1.015);
+            b.MouseEnter += (_, _) => Motion.Size(picture, 1.07, 320);
+            b.MouseLeave += (_, _) => Motion.Size(picture, 1, 260);
             System.Windows.Automation.AutomationProperties.SetName(b, title);
             b.Click += (_, _) => open();
             grid.Children.Add(b);

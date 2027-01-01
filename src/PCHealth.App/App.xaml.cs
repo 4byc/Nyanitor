@@ -11,7 +11,7 @@ public partial class App : Application
     //   --lang en|id             language for this session only
     //   --dump-dir <path>        another minidump folder
     //   --offline                no online checks (NVIDIA driver version, Nyanitor updates)
-    //   --theme Midnight|Classic theme for this session only
+    //   --theme <name>           theme for this session only: Midnight, Black, Ember, Ocean, Matcha, Classic
     //   --screenshot <folder>    scan, save pictures of every page to the folder, then exit (for testing)
     protected override void OnExit(ExitEventArgs e)
     {
@@ -62,7 +62,11 @@ public partial class App : Application
             TaskScheduler.UnobservedTaskException += (_, ex) => { Log.Error("Background task", ex.Exception); ex.SetObserved(); };
             Log.Info($"{AppInfo.Name} {AppInfo.Version} started · Windows {Environment.OSVersion.Version} · admin {(Scanner.IsAdmin ? "yes" : "no")} · PawnIO {(PawnIo.IsInstalled ? "yes" : "no")} · language {L.Code} · theme {Theme.Name}");
         }
-        else Log.Dir = Path.Combine(Path.GetTempPath(), "nyanitor-screenshot-log");
+        else
+        {
+            Log.Dir = Path.Combine(Path.GetTempPath(), "nyanitor-screenshot-log");
+            Motion.Allowed = false;
+        }
 
         var window = new MainWindow(options, autoScan: shotDir is null);
         MainWindow = window;
@@ -124,6 +128,13 @@ public partial class App : Application
                 window.OpenForTest(page);
                 if (page == "Live") window.HoverForTest();
                 Shot("theme-" + page.Replace(':', '-'), 1164, 841);
+            }
+            window.OpenForTest("Overview");
+            foreach (string name in Prefs.Themes)
+            {
+                window.SetTheme(name, save: false);
+                if (Theme.Name != name) throw new InvalidOperationException("No colors for theme " + name);
+                Shot("overview-" + name, 1164, 841);
             }
             Shutdown(0);
         }

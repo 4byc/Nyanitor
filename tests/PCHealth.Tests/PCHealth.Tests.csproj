@@ -4,6 +4,7 @@
     <TargetFramework>net10.0-windows</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <UseWPF>true</UseWPF>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
 
@@ -16,10 +17,12 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\PCHealth.Core\PCHealth.Core.csproj" />
+    <ProjectReference Include="..\..\src\PCHealth.App\PCHealth.App.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <Using Include="System.IO" />
   </ItemGroup>
 
   <ItemGroup>

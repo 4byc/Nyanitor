@@ -8,11 +8,15 @@ Nyanitor is a WPF app built mostly in C#: pages are made from code (`Ui.*` helpe
 
 Every color lives in `Theme.cs`, once per theme. Code uses `Ui.*` or `Theme.P.*`; XAML uses `{DynamicResource Key}`, which `Theme.Apply()` fills in.
 
+Six themes, the same as NyaPad: Midnight and Classic are written out, Black, Ember, Ocean and Matcha are made from a background and two accents by `MakeDark()`. `ThemeTests` checks that words stay readable in every theme.
+
 | Token | Use | Midnight | Classic |
 |---|---|---|---|
 | `Bg` (`ContentBg`) | Page background | #17121F | #F3F4F6 |
 | `SideBg` | Sidebar | #1C1626 | #FFFFFF |
 | `Card` (`CardBg`) | Cards, chart background, tooltips | #221A2E | #FFFFFF |
+| `BarBg` | The floating bar | #2B2138 | #FFFFFF |
+| `AccentSoft` | The shape behind Nya, the intro | #5A2247 | #D3E0FB |
 | `CardBorder` | Card borders, chart grid, scrollbar thumb | #3A2D4C | #E3E6EA |
 | `Divider` | Lines between table rows | #2E2440 | #EEF0F2 |
 | `Text` | Normal text | #F3ECF8 | #1B1F24 |
@@ -27,18 +31,20 @@ Every color lives in `Theme.cs`, once per theme. Code uses `Ui.*` or `Theme.P.*`
 
 Never write a hex color outside `Theme.cs`. (The two exceptions are `LiveMonitor.cs`, whose chart series colors read well on both themes, and `tools/MakeArt`, which bakes the Midnight colors into the icon.)
 
-A new theme is one more `Palette` in `Theme.cs` plus its name in `Prefs.Themes`.
+A new theme is one more entry in `Theme.cs` plus its name in `Prefs.Themes`.
 
 ### Layout
 
 | Part | Holds |
 |---|---|
-| Sidebar (212 px, 64 px when the window is under 760 px wide) | Nya + name, Overview, a Hardware tree (Motherboard > CPU, GPU, Memory, Storage > drives, Network, Windows; Live charts), a Logs tree (Event Log, BSOD, Drivers, each with a status dot), a Tools tree (Drive speed, CPU stress test, Memory test), Settings at the bottom. Narrow: icons only, no tree |
-| Header | Back button (details only), page title, status pill, page tools (range picker), Scan again |
+| Window | No Windows title bar: the top strip (52 px) moves it and holds the page title; our own buttons for theme, minimize, maximize, close |
+| Sidebar (floating, 224 px; 76 px when the window is under 760 px wide) | Nya + name (opens Overview), Overview, Hardware, Logs, Tools, and Settings at the bottom. Only the open part shows its tree; a closed part shows its worst status as a dot. A pill slides behind the open page. Narrow: icons only |
+| Title strip | Back button (details only), page title, status pill, page tools (range picker, Save report) |
+| Floating bar | Home, Nya with the result of the last scan (or the progress), Scan again. Pages keep 88 px free below for it |
 | Notice bar | Yellow cards: no admin rights, PawnIO missing, sensor errors |
 | Page | Cards, 14 px apart |
 
-Overview tiles: 5 columns, 3 under 1000 px, 2 under 700 px. Live charts: 4 columns (2 under 1000 px, 1 under 700 px), sized to fit the window. Parts: one tree with a sparkline per row (no sparkline under 700 px). Logs boxes: 3 columns.
+Overview: `TileGrid`, four parts per row and two when it is under 600 px wide; the tile with Nya takes two. Live charts: 4 columns (2 under 1000 px, 1 under 700 px), sized to fit the window. Parts: one tree with a sparkline per row (no sparkline under 700 px). Logs boxes: 3 columns.
 
 A box (`Tile` style) is: a small accent label (CPU, MB, RAM…) or status icon, a light-blue title, a bold headline, up to two muted lines, and optionally one bold live line. Clicking it opens a detail page with a back button to where it came from.
 
@@ -53,7 +59,16 @@ A box (`Tile` style) is: a small accent label (CPU, MB, RAM…) or status icon, 
 | `Ui.Dot(level)` / `Ui.Bullet(level, text)` | Small status dot, and a dotted list line |
 | `Ui.Glyph(code)` | A Segoe Fluent Icons glyph |
 | `NyaView.Face(mood, size)` | Janitor Nya in pixel art, in the current theme's colors |
-| Styles in `App.xaml` | `NavItem`, `ListRow`, `Tile`, `PrimaryButton`, `GhostButton`, and themed `ComboBox` and `ScrollBar` |
+| `Gauge` / `Stage` | A ring that fills up with a number in it; something floating over a slowly turning shape |
+| `Ui.IconButton(code, name, click)` | A round button with only a symbol; the name is the tooltip |
+| Styles in `App.xaml` | `NavItem`, `ListRow`, `Tile`, `PrimaryButton`, `GhostButton`, `IconButton`, `Check`, and themed `ComboBox` and `ScrollBar` |
+
+## Movement
+
+All movement goes through `Motion.cs` and is off when animation effects are off in Windows, and in `--screenshot` pictures.
+
+- A page comes in part by part when it is opened, never when it is only drawn again. Background work calls `RenderSoon()`, which waits for that.
+- Nothing moves by itself while the window is not in use. Nyanitor measures the PC, so it must not be part of the load: about 14 % of one core on Overview on a Ryzen 7 8700F, and gauges skip small steps because following them took twice that.
 
 ## Status
 

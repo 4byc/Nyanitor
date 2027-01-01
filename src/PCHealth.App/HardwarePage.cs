@@ -87,7 +87,7 @@ static class HardwarePage
             Badge(kind == "storage" ? "disk" : kind, out string label);
             var badge = new Border
             {
-                Background = Theme.P.NavSelected, CornerRadius = new CornerRadius(7), Width = 34, Height = 30,
+                Background = Theme.P.NavSelected, CornerRadius = new CornerRadius(12), Width = 34, Height = 30,
                 HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center,
                 Child = PartIcon.Create(kind, 16, Ui.Accent), ToolTip = label,
             };

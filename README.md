@@ -102,7 +102,7 @@ dotnet run --project tools\MakeArt -- assets\nya.txt assets\nyanitor.ico install
 
 There is also a console version: `dotnet run --project src\PCHealth.Cli -- --lang id` (add `--hardware` for the spec list only).
 
-Options for both: `--lang en|id`, `--days 30` (event log range), `--dump-dir <folder>`, `--offline`. The app also takes `--theme Midnight|Classic` and `--screenshot <folder>` (scan, save every page as PNG, exit; used for visual testing). A build that runs without admin, for testing: `dotnet build src\PCHealth.App -p:NoAdmin=true`.
+Options for both: `--lang en|id`, `--days 30` (event log range), `--dump-dir <folder>`, `--offline`. The app also takes `--theme <name>` (Midnight, Black, Ember, Ocean, Matcha, Classic) and `--screenshot <folder>` (scan, save every page as PNG, exit; used for visual testing). A build that runs without admin, for testing: `dotnet build src\PCHealth.App -p:NoAdmin=true`.
 
 ## Tests
 

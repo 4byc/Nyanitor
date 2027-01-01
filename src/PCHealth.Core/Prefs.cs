@@ -5,7 +5,7 @@ namespace PCHealth.Core;
 /// <summary>Saved settings: language, theme, update check. File: %LOCALAPPDATA%\Nyanitor\settings.json</summary>
 public static class Prefs
 {
-    public static readonly string[] Themes = ["Midnight", "Classic"];
+    public static readonly string[] Themes = ["Midnight", "Black", "Ember", "Ocean", "Matcha", "Classic"];
     const string DefaultTheme = "Midnight", DefaultLanguage = "en";
 
     public record Data(string Language, string Theme, bool CheckUpdates = true);

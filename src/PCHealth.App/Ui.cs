@@ -61,7 +61,7 @@ static class Ui
         Background = background ?? Theme.P.Card,
         BorderBrush = CardBorder,
         BorderThickness = new Thickness(1),
-        CornerRadius = new CornerRadius(10),
+        CornerRadius = new CornerRadius(22),
         Padding = new Thickness(20, 16, 20, 16),
         Margin = margin ?? new Thickness(0, 0, 0, 14),
         Child = child,
@@ -105,6 +105,15 @@ static class Ui
         Foreground = fg ?? Text,
         VerticalAlignment = VerticalAlignment.Center,
     };
+
+    /// <summary>A round button with only a symbol.</summary>
+    public static Button IconButton(string code, string name, Action click)
+    {
+        var b = new Button { Content = Glyph(code, 14), Style = (Style)Application.Current.FindResource("IconButton"), ToolTip = name, VerticalAlignment = VerticalAlignment.Center };
+        System.Windows.Automation.AutomationProperties.SetName(b, name);
+        b.Click += (_, _) => click();
+        return Motion.Press(b);
+    }
 
     /// <summary>Colored status label, e.g. [● Watch].</summary>
     public static Border Pill(Level l, string? text = null)
