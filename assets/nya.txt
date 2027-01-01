@@ -1,4 +1,4 @@
-# Janitor Nya, 16x16 pixel art. Single source for the app (NyaView.cs) and the icon (tools/MakeArt).
+# Janitor Nya, 16x16 pixel art. Used by the app (NyaView.cs). The app icon has its own art in icon.txt.
 # . empty   o outline   w fur   g glasses   p cheeks
 # [base] is drawn first, then one mood layer on top (only characters other than . overwrite it).
 

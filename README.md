@@ -96,8 +96,8 @@ dotnet publish src\PCHealth.App -c Release -o dist\app
 # Installer + portable zip: dist\Nyanitor-Setup.msi, dist\Nyanitor-portable.zip (run after publish)
 dotnet build installer -c Release
 
-# Icon and installer pictures, made from assets\nya.txt
-dotnet run --project tools\MakeArt -- assets\nya.txt assets\nyanitor.ico installer\art
+# Icon and installer pictures, made from assets\icon.txt
+dotnet run --project tools\MakeArt -- assets\icon.txt assets\nyanitor.ico installer\art
 ```
 
 There is also a console version: `dotnet run --project src\PCHealth.Cli -- --lang id` (add `--hardware` for the spec list only).
@@ -128,8 +128,8 @@ src/
   PCHealth.App/     WPF app: sidebar, pages, charts, themes (Theme.cs), NyaView
   PCHealth.Cli/     console version
 tests/              xUnit tests for Core, the themes and the tile layout
-assets/             nya.txt (Janitor Nya, 16x16) and the icon made from it
-tools/MakeArt/      makes the .ico and installer pictures from nya.txt
+assets/             nya.txt (Janitor Nya, 16x16), icon.txt and the icon made from it
+tools/MakeArt/      makes the .ico and installer pictures from icon.txt
 installer/          WiX MSI: Package.wxs, license, pictures, README.txt (+ BACA-DULU.txt in Indonesian)
 docs/               UI conventions, FAQ, releasing
 ```

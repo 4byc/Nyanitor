@@ -29,7 +29,7 @@ Six themes, the same as NyaPad: Midnight and Classic are written out, Black, Emb
 | `OnStatus` | The ✓ ! ✕ ? inside a status icon | | |
 | `NyaFur` / `NyaLine` / `NyaGlass` / `NyaCheek` | Janitor Nya | | |
 
-Never write a hex color outside `Theme.cs`. (The two exceptions are `LiveMonitor.cs`, whose chart series colors read well on both themes, and `tools/MakeArt`, which bakes the Midnight colors into the icon.)
+Never write a hex color outside `Theme.cs`. (The two exceptions are `LiveMonitor.cs`, whose chart series colors read well on both themes, and `tools/MakeArt`, which has the colors of the icon.)
 
 A new theme is one more entry in `Theme.cs` plus its name in `Prefs.Themes`.
 
@@ -81,7 +81,7 @@ All movement goes through `Motion.cs` and is off when animation effects are off 
 
 ## Janitor Nya
 
-The pixel art is `assets/nya.txt`: a `[base]` layer and one layer per mood, 16×16, characters `. o w g p`. `NyaArt.Face()` in Core merges them, the app draws them and `tools/MakeArt` turns them into the icon. Change Nya there, then rerun MakeArt.
+The pixel art is `assets/nya.txt`: a `[base]` layer and one layer per mood, 16×16, characters `. o w g p`. `NyaArt.Face()` in Core merges them, the app draws them. The icon has its own art, `assets/icon.txt` (24×24 and 16×16): change it there, then rerun MakeArt.
 
 | Mood | When | Face |
 |---|---|---|

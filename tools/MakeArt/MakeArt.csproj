@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Makes assets/nyanitor.ico from assets/nya.txt (see Program.cs).
+  <!-- Makes the app icon from assets/icon.txt (see Program.cs).
        Usage: see the comment in Program.cs -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -9,10 +9,5 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>
-
-  <ItemGroup>
-    <ProjectReference Include="..\..\src\PCHealth.Core\PCHealth.Core.csproj" />
-  </ItemGroup>
-
 </Project>
 
