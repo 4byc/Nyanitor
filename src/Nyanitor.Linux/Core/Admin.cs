@@ -11,13 +11,13 @@ public static class Admin
 {
     const string Mark = "==nyanitor==";
 
-    public const string Script = """
+    public static readonly string Script = """
         PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH; LC_ALL=C.UTF-8; export LC_ALL
         days=$1; shift
         for d in "$@"; do echo "==nyanitor== $d"; smartctl --json=c -a "/dev/$d" 2>/dev/null; echo; done
         echo "==nyanitor== journal"
         journalctl --since "-${days} days" -p warning -o json --output-fields=MESSAGE,_TRANSPORT,SYSLOG_IDENTIFIER -n 20000 --no-pager -q 2>/dev/null
-        """;
+        """.ReplaceLineEndings("\n"); // sh doesn't understand Windows line ends
 
     public enum Answer { Done, Refused, NoProgram, Failed }
 
