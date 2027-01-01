@@ -14,7 +14,7 @@ Cara pasang
    tanpa admin, suhu CPU, kesehatan SSD (SMART), dan BSOD tidak bisa dibaca.
 
 Tampilan
-- Bawaan tema gelap "Midnight". Ganti ke "Classic" (terang) di Pengaturan > Tema.
+- Bawaan tema gelap "Midnight". Ada enam tema di Pengaturan > Tema; "Classic" yang terang.
 
 Suhu CPU
 - Butuh PawnIO, driver gratis dari pihak ketiga (pawnio.eu). Tidak ikut di installer ini.

@@ -20,7 +20,7 @@ Portable (Nyanitor-portable.zip)
 - Settings are still saved in %LOCALAPPDATA%\Nyanitor.
 
 Look
-- The default theme is the dark "Midnight". Switch to "Classic" (light) in Settings > Theme.
+- The default theme is the dark "Midnight". Settings > Theme has six; "Classic" is the light one.
 - English by default; Bahasa Indonesia in Settings > Language.
 
 CPU temperature

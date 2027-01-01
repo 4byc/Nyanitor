@@ -39,7 +39,7 @@ Tidak. Perangkat virtual dibuat oleh software, misalnya bus gamepad dari aplikas
 Hijau ✓ sehat, kuning ! perlu dipantau, merah ✕ perlu dibereskan, abu-abu ? tidak terbaca. Tiap warna juga punya simbolnya sendiri, jadi tidak perlu membedakan warna.
 
 **Bisa ganti ke tema terang?**
-Pengaturan → Tema → Classic (terang). Bawaannya Midnight (gelap).
+Pengaturan → Tema, atau tombol palet di kanan atas. Ada enam tema; Classic yang terang, dan bawaannya Midnight (gelap).
 
 **Nya itu siapa?**
 Janitor Nya, sepupu Nya the NerdCat dari NyaLauncy, launcher PSP buatan pembuat yang sama. Dia nyapu-nyapu isi PC kamu, dan ekspresinya menunjukkan hasilnya.

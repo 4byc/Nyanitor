@@ -39,7 +39,7 @@ No. Virtual devices are made by software, for example a controller app's gamepad
 Green ✓ healthy, yellow ! worth watching, red ✕ needs fixing, grey ? couldn't be read. Every color also has its own symbol, so you don't need to tell colors apart.
 
 **Can I switch to a light theme?**
-Settings → Theme → Classic (light). The default is Midnight (dark).
+Settings → Theme, or the palette button at the top right. There are six; Classic is the light one, and Midnight (dark) is the default.
 
 **Who is Nya?**
 Janitor Nya is the cousin of Nya the NerdCat from NyaLauncy, a PSP launcher by the same author. She sweeps through your PC and her face tells you how it went.

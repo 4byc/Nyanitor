@@ -6,13 +6,13 @@
 
 A small PC health checker for Windows. Temperatures, disk health, the Windows event log, drivers and blue screens are all checked in one place, and you get a plain answer: is my PC fine, and if not, what should I do first? Janitor Nya, cousin of Nya the NerdCat from [NyaLauncy](https://github.com/4byc/NyaLauncy), sweeps through your PC and tells you what she found.
 
-- **One answer first.** A big status card, then the 3 things worth doing, then every category
+- **One answer first.** Nya with the verdict, live tiles around her, then the 3 things worth doing
 - **Know your PC, like CPU-Z and HWiNFO.** A box for every part (CPU, motherboard, RAM, GPU, each drive, network, Windows); open one for the full specs and every sensor with now / min / max / average
 - **Live charts** for CPU and GPU temperature, load and clocks, with 1, 5 or 30 minutes of history
 - **Blue screen detective.** Reads crash dumps, names the driver on the stack, and spots the "different code every time" pattern that usually means unstable RAM
 - **Driver check, never driver install.** Compares your NVIDIA driver with the latest one and links to the official AMD and Realtek pages
 - **Disk health** from SMART, with history so a growing error count stands out
-- Two themes: **Midnight** (dark, the default) and **Classic** (light)
+- Six themes: **Midnight** (the default), Black, Ember, Ocean, Matcha, and **Classic** (light)
 - English and Bahasa Indonesia
 - Read-only: never installs drivers, never touches the BIOS, never deletes anything
 
@@ -20,7 +20,7 @@ A small PC health checker for Windows. Temperatures, disk health, the Windows ev
 
 ## Features
 
-**Overview.** Nya's mood follows the result: happy when everything is fine, worried for yellow, panicking for red, unsure when she can't see everything. Below her is a dashboard: live tiles for CPU and GPU temperature, RAM, storage health and the logs, each opening its page, then the few things worth doing.
+**Overview.** Nya's mood follows the result: happy when everything is fine, worried for yellow, panicking for red, unsure when she can't see everything. Around her is a dashboard: live tiles for CPU and GPU temperature, RAM, storage health, the logs and the network, each opening its page, then the few things worth doing.
 
 **Hardware.** In the sidebar and on the Parts tab, the hardware is a tree: the motherboard, with the CPU, GPU, RAM, Storage (the drives under it), network and Windows below. The CPU page also shows the temperature check, and the Storage page the SMART health of every drive. Open a part for a CPU-Z style table (cores, cache, socket, BIOS, RAM modules per slot with part number, VRAM, driver, display mode, drive type and firmware, network link speed, Windows build) and an HWiNFO style sensor table: every temperature, clock, load, power, voltage and fan the PC exposes, with now, min, max and average since the app opened. **Copy all** puts it on the clipboard as plain text for a forum post. Serial numbers, MAC addresses and the PC name are never read.
 
@@ -127,7 +127,7 @@ src/
                     live monitor, settings, Nya's moods and pixel art reader
   PCHealth.App/     WPF app: sidebar, pages, charts, themes (Theme.cs), NyaView
   PCHealth.Cli/     console version
-tests/              xUnit tests for Core
+tests/              xUnit tests for Core, the themes and the tile layout
 assets/             nya.txt (Janitor Nya, 16x16) and the icon made from it
 tools/MakeArt/      makes the .ico and installer pictures from nya.txt
 installer/          WiX MSI: Package.wxs, license, pictures, README.txt (+ BACA-DULU.txt in Indonesian)
@@ -136,8 +136,10 @@ docs/               UI conventions, FAQ, releasing
 
 | File | Purpose |
 |---|---|
-| `src/PCHealth.App/Theme.cs` | Every color, for both themes (see [docs/UI.md](docs/UI.md)) |
+| `src/PCHealth.App/Theme.cs` | Every color, for all themes (see [docs/UI.md](docs/UI.md)) |
 | `src/PCHealth.App/OverviewPage.cs` | The status-first Overview page with Nya |
+| `src/PCHealth.App/Tiles.cs` | Overview tiles, gauges and the turning shapes |
+| `src/PCHealth.App/Motion.cs` | All movement; off when Windows animation effects are off |
 | `src/PCHealth.App/LiveChart.cs` | The live chart control |
 | `src/PCHealth.Core/MinidumpCheck.cs` | Crash dump reading and the cross-dump patterns |
 | `src/PCHealth.Core/DriverUpdates.cs` | NVIDIA version check and vendor links |
