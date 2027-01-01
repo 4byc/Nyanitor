@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Nyanitor
+GenericName=PC health check
+GenericName[id]=Cek kesehatan PC
+Comment=Is this PC healthy, and what should be fixed first?
+Comment[id]=Apakah PC ini sehat, dan apa yang perlu dibereskan dulu?
+Exec=nyanitor
+Icon=nyanitor
+Terminal=false
+Categories=System;Monitor;
+Keywords=temperature;SMART;disk;health;log;suhu;
+StartupWMClass=nyanitor

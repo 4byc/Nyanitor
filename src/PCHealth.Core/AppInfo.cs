@@ -18,7 +18,8 @@ public static class AppInfo
 
     static readonly Lazy<string> _dataDir = new(() =>
     {
-        string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        // DoNotVerify: on a fresh Linux the folder may not exist yet, and the answer would be empty
+        string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify);
         string dir = Path.Combine(local, Name);
         try { Migrate(Path.Combine(local, OldName), dir); }
         catch { /* copy failed → start with an empty new folder */ }

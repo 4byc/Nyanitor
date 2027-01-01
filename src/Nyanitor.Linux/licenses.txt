@@ -1,0 +1,22 @@
+Nyanitor is free software under the MIT License.
+Copyright (c) 2026 Maykel Murpi Walidan the First (byc)
+
+It contains these parts by others, unmodified:
+
+.NET runtime                 MIT          Microsoft / .NET Foundation
+Avalonia                     MIT          AvaloniaUI OÜ
+SkiaSharp, HarfBuzzSharp     MIT          Microsoft
+Skia                         BSD 3-clause Google
+HarfBuzz                     MIT (old)    Google, Red Hat and others
+Tmds.DBus.Protocol           MIT          Alp Toker, Tom Deseyn and others
+MicroCom                     MIT          Nikita Tsukanov
+Inter (font)                 SIL OFL 1.1  The Inter Project Authors
+
+The AppImage file starts with the AppImage runtime (MIT, probonopd), which contains
+libfuse (LGPL 2.1), squashfuse (BSD) and zstd, zlib and musl.
+Its source: https://github.com/AppImage/type2-runtime
+
+Not included, used when your system has them: smartctl (smartmontools), journalctl
+(systemd), lspci (pciutils), nvidia-smi (NVIDIA) and pkexec (polkit).
+
+All license texts in full: run  nyanitor --licenses

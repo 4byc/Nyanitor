@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Nyanitor.Linux</RootNamespace>
+    <AssemblyName>nyanitor</AssemblyName>
+    <!-- The Linux version has its own number until it does everything the Windows one does -->
+    <Version>0.1.0</Version>
+    <!-- Many distros have no ICU, and without it .NET would not even start -->
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <PredefinedCulturesOnly>false</PredefinedCulturesOnly>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.2" />
+    <!-- Comes along with Avalonia and reports builds to its makers; nothing here needs it -->
+    <PackageReference Include="Avalonia.BuildServices" Version="12.0.0" ExcludeAssets="all" PrivateAssets="all" />
+  </ItemGroup>
+
+  <!-- The parts of the Windows version that don't need Windows -->
+  <ItemGroup>
+    <Compile Include="..\PCHealth.Core\AppInfo.cs;..\PCHealth.Core\BenchResult.cs;..\PCHealth.Core\DriveHealth.cs;..\PCHealth.Core\History.cs;..\PCHealth.Core\HwComponent.cs;..\PCHealth.Core\L.cs;..\PCHealth.Core\Log.cs;..\PCHealth.Core\Models.cs;..\PCHealth.Core\Nya.cs;..\PCHealth.Core\Prefs.cs;..\PCHealth.Core\Report.cs;..\PCHealth.Core\SensorStats.cs;..\PCHealth.Core\Summary.cs"
+             LinkBase="Shared" />
+    <EmbeddedResource Include="..\..\assets\nya.txt" LogicalName="nya.txt" />
+    <EmbeddedResource Include="licenses.txt" LogicalName="licenses.txt" />
+    <EmbeddedResource Include="licenses-full.txt" LogicalName="licenses-full.txt" />
+    <EmbeddedResource Include="..\..\assets\nyanitor.png" LogicalName="nyanitor.png" />
+    <InternalsVisibleTo Include="Nyanitor.Linux.Tests" />
+  </ItemGroup>
+
+</Project>
