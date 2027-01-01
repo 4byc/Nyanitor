@@ -170,6 +170,10 @@ docs/               UI conventions, FAQ, releasing
 - The memory test is Windows' own (mdsched.exe); Nyanitor only opens it, and Windows asks before restarting.
 - Results are hints, not a diagnosis. Back up important data before changing drivers or hardware.
 
+## Linux (early test)
+
+The Linux version shows the overview, hardware, storage, temperatures and logs in one AppImage. It only reads, and has not been tried on many real PCs yet. Drive health needs smartmontools. Its code is in `src/Nyanitor.Linux`; `packaging/linux/build-appimage.sh` packs it.
+
 ## Legal
 
 Nyanitor is released under the MIT License; see [LICENSE](LICENSE). It bundles third-party libraries under their own licenses (LibreHardwareMonitorLib and friends under MPL-2.0, .NET under MIT); see [CREDITS.md](CREDITS.md) and **About & licenses** in the app. PawnIO is not included.
