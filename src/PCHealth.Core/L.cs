@@ -26,8 +26,18 @@ public static class L
     {
         Code = Languages.Any(l => l.Code == code) ? code : "en";
         var ci = new CultureInfo(Code == "id" ? "id-ID" : "en-US");
+        // The Linux version runs without the system's language data (ICU), which many distros leave out
+        if (Code == "id" && ci.NumberFormat.NumberDecimalSeparator != ",") Indonesian(ci);
         CultureInfo.DefaultThreadCurrentCulture = CultureInfo.DefaultThreadCurrentUICulture = _culture = ci;
         Apply();
+    }
+
+    /// <summary>Write the Indonesian number and date format into a culture that lacks it.</summary>
+    public static void Indonesian(CultureInfo c)
+    {
+        (c.NumberFormat.NumberDecimalSeparator, c.NumberFormat.NumberGroupSeparator) = (",", ".");
+        string[] months = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des", ""];
+        (c.DateTimeFormat.AbbreviatedMonthNames, c.DateTimeFormat.AbbreviatedMonthGenitiveNames) = (months, months);
     }
 
     /// <summary>

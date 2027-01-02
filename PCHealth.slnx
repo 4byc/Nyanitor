@@ -1,10 +1,12 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/Nyanitor.Linux/Nyanitor.Linux.csproj" />
     <Project Path="src/PCHealth.App/PCHealth.App.csproj" />
     <Project Path="src/PCHealth.Cli/PCHealth.Cli.csproj" />
     <Project Path="src/PCHealth.Core/PCHealth.Core.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Nyanitor.Linux.Tests/Nyanitor.Linux.Tests.csproj" />
     <Project Path="tests/PCHealth.Tests/PCHealth.Tests.csproj" />
   </Folder>
 </Solution>

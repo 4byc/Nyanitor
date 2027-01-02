@@ -8,7 +8,14 @@ namespace PCHealth.Core;
 // Location: %LOCALAPPDATA%\Nyanitor\history.json (see AppInfo.DataDir)
 public static class History
 {
-    static string FilePath => Path.Combine(AppInfo.DataDir, "history.json");
+    static string? _path;
+
+    /// <summary>The history file. Defaults to AppInfo.DataDir; tests point it elsewhere, which also starts empty.</summary>
+    public static string FilePath
+    {
+        get => _path ?? Path.Combine(AppInfo.DataDir, "history.json");
+        set { lock (Lock) (_path, _data) = (value, null); }
+    }
 
     record Entry(ulong Value, DateTime Time);
 

@@ -5,12 +5,6 @@ using Microsoft.Win32;
 namespace PCHealth.Core;
 
 /// <summary>
-/// One box on the Hardware page. Kind: cpu, board, memory, gpu, disk, network, os.
-/// Key links the box to its live sensors (SensorReading.Component) and its detail page.
-/// </summary>
-public record HwComponent(string Key, string Kind, string Title, string Headline, List<string> Summary, List<Row> Specs, Level? Status = null);
-
-/// <summary>
 /// Hardware specs like CPU-Z, from WMI & the registry. No admin needed. Each part is read separately:
 /// one that fails shows "not readable", the rest still work. Deliberately does NOT read serial numbers,
 /// MAC addresses or the computer name, so the "Copy" output is safe to paste into a forum.

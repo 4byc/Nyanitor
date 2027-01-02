@@ -30,3 +30,7 @@ The full license texts are in the app under **About & licenses** (`src/PCHealth.
 - Driver lookups use NVIDIA's public driver search on nvidia.com.
 
 Nyanitor was built with help from an AI coding assistant (Claude by Anthropic), and designed, directed and tested by Maykel Murpi Walidan the First (byc).
+
+## Linux version
+
+The Linux version (`src/Nyanitor.Linux`) contains none of the Windows libraries above. It uses [Avalonia](https://github.com/AvaloniaUI/Avalonia) 12.2.2 (MIT), SkiaSharp and HarfBuzzSharp (MIT; Skia is BSD), Tmds.DBus.Protocol and MicroCom (MIT), the [Inter](https://github.com/rsms/inter) font (SIL OFL 1.1) and .NET 10 (MIT). The AppImage starts with the [AppImage runtime](https://github.com/AppImage/type2-runtime) (MIT, with libfuse under LGPL 2.1). Every text: `nyanitor --licenses`.

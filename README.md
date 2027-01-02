@@ -6,6 +6,8 @@
 
 A small PC health checker for Windows. Temperatures, disk health, the Windows event log, drivers and blue screens are all checked in one place, and you get a plain answer: is my PC fine, and if not, what should I do first? Janitor Nya, cousin of Nya the NerdCat from [NyaLauncy](https://github.com/4byc/NyaLauncy), sweeps through your PC and tells you what she found.
 
+<p align="center"><img src="docs/screenshots/windows-overview.png" width="49%" alt="Overview: Nya with the verdict, temperatures, RAM, storage, logs, network and what to do first"> <img src="docs/screenshots/windows-charts.png" width="49%" alt="Live charts: temperature, load, clock, power, memory, fans, disk and network"></p>
+
 - **One answer first.** Nya with the verdict, live tiles around her, then the 3 things worth doing
 - **Know your PC, like CPU-Z and HWiNFO.** A box for every part (CPU, motherboard, RAM, GPU, each drive, network, Windows); open one for the full specs and every sensor with now / min / max / average
 - **Live charts** for CPU and GPU temperature, load and clocks, with 1, 5 or 30 minutes of history
@@ -169,6 +171,14 @@ docs/               UI conventions, FAQ, releasing
 - The speed test and the stress test only run when you start them and confirm. The speed test writes one temporary file that Windows deletes when the test ends. The stress test stops itself at 90 °C, on any hardware or calculation error, when the temperature can't be read, or on battery; your CPU also protects itself (it throttles at its own limit, around 95–100 °C). Save your work first: an unstable PC can crash under load.
 - The memory test is Windows' own (mdsched.exe); Nyanitor only opens it, and Windows asks before restarting.
 - Results are hints, not a diagnosis. Back up important data before changing drivers or hardware.
+
+## Linux (early test)
+
+<p align="center"><img src="docs/screenshots/linux-overview.png" width="49%" alt="Overview on Linux: temperatures, RAM, storage, logs, network and what to do first"> <img src="docs/screenshots/linux-hardware.png" width="49%" alt="Hardware on Linux: a card for every part of the PC"></p>
+
+The pictures show a made-up PC.
+
+The Linux version shows the overview, hardware, storage, temperatures and logs in one AppImage. It only reads, and has not been tried on many real PCs yet. Its only internet connection is the update check, a plain request to github.com that you can turn off in Settings. Drive health needs smartmontools. Its code is in `src/Nyanitor.Linux`; `packaging/linux/build-appimage.sh` packs it.
 
 ## Legal
 
