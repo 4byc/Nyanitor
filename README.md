@@ -172,6 +172,10 @@ docs/               UI conventions, FAQ, releasing
 
 ## Linux (early test)
 
+<p align="center"><img src="docs/screenshots/linux-overview.png" width="49%" alt="Overview on Linux: temperatures, RAM, storage, logs, network and what to do first"> <img src="docs/screenshots/linux-hardware.png" width="49%" alt="Hardware on Linux: a card for every part of the PC"></p>
+
+The pictures show a made-up PC.
+
 The Linux version shows the overview, hardware, storage, temperatures and logs in one AppImage. It only reads, and has not been tried on many real PCs yet. Its only internet connection is the update check, a plain request to github.com that you can turn off in Settings. Drive health needs smartmontools. Its code is in `src/Nyanitor.Linux`; `packaging/linux/build-appimage.sh` packs it.
 
 ## Legal

@@ -4,8 +4,9 @@ dist/
 .vs/
 *.user
 .superpowers/
-# Screenshots show the maintainer's PC; only the logo is published
+# Screenshots show the maintainer's PC; only the logo and the Linux pictures with a made-up PC are published
 docs/screenshots/*
 !docs/screenshots/icon.png
+!docs/screenshots/linux-*.png
 # Internal design notes and plans
 docs/superpowers/
