@@ -11,7 +11,10 @@ public static class UpdateCheck
 {
     public record Release(Version Version, string Url);
 
-    public static async Task<Release?> CheckAsync()
+    public static Task<Release?> CheckAsync() => CheckAsync(Parse);
+
+    /// <param name="parse">Finds the version and the page in GitHub's answer; the Linux version has its own numbers.</param>
+    public static async Task<Release?> CheckAsync(Func<string, (Version Version, string Url)?> parse)
     {
         try
         {
@@ -20,7 +23,7 @@ public static class UpdateCheck
             http.DefaultRequestHeaders.UserAgent.ParseAdd($"{AppInfo.Name}/{AppInfo.Version}");
             http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
             var json = await http.GetStringAsync($"https://api.github.com/repos/{AppInfo.Repo}/releases/latest");
-            return Parse(json) is var (v, url) ? new Release(v, url) : null;
+            return parse(json) is var (v, url) ? new Release(v, url) : null;
         }
         catch (Exception e)
         {

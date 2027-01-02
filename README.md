@@ -172,7 +172,7 @@ docs/               UI conventions, FAQ, releasing
 
 ## Linux (early test)
 
-The Linux version shows the overview, hardware, storage, temperatures and logs in one AppImage. It only reads, and has not been tried on many real PCs yet. Drive health needs smartmontools. Its code is in `src/Nyanitor.Linux`; `packaging/linux/build-appimage.sh` packs it.
+The Linux version shows the overview, hardware, storage, temperatures and logs in one AppImage. It only reads, and has not been tried on many real PCs yet. Its only internet connection is the update check, a plain request to github.com that you can turn off in Settings. Drive health needs smartmontools. Its code is in `src/Nyanitor.Linux`; `packaging/linux/build-appimage.sh` packs it.
 
 ## Legal
 

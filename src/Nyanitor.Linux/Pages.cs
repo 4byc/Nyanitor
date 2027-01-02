@@ -19,6 +19,7 @@ sealed class State
     public AdminData? Admin;
     public string? AdminNote;      // why asking for admin rights didn't work
     public bool Asking;
+    public UpdateCheck.Release? Update; // a newer version than this one
 
     /// <summary>Something wasn't readable, and admin rights would help.</summary>
     public bool NeedsAdmin => Admin is null && Scanning is null && (HasRealDrives || Results.GetValueOrDefault("Event Log")?.Level == Level.Unknown);
@@ -73,6 +74,14 @@ sealed class Pages(State s, Action<string> open, Action askAdmin)
         return (title, parts, refresh);
     }
 
+    void AddUpdate(List<Control> parts)
+    {
+        if (s.Update is not { } u) return;
+        var note = Ui.T(L.T($"You have {AppInfo.Version}. Download the new AppImage; your settings stay.", $"Kamu memakai {AppInfo.Version}. Unduh AppImage yang baru; pengaturanmu tetap aman."), 12.5, Look.P.Muted);
+        var text = Ui.Stack(3, Ui.T(L.T($"{AppInfo.Name} {u.Version} is available", $"{AppInfo.Name} {u.Version} sudah tersedia"), 14, bold: true), note);
+        parts.Add(Ui.Card(Ui.Line(null, text, Ui.Primary(L.T("Download", "Unduh"), () => { if (Sys.Run("xdg-open", [u.Url], 5000) is not { Exit: 0 }) note.Text = u.Url; }))));
+    }
+
     void AddAdmin(List<Control> parts)
     {
         if (!s.NeedsAdmin) return;
@@ -85,6 +94,7 @@ sealed class Pages(State s, Action<string> open, Action askAdmin)
 
     Action Overview(List<Control> parts)
     {
+        AddUpdate(parts);
         var grid = new TileGrid();
         var updates = new List<Action<LiveNow>>();
         Level? Of(string name) => s.Results.TryGetValue(name, out var r) ? r.Level : null;

@@ -77,6 +77,7 @@ public sealed class App : Application
             desktop.MainWindow = window;
             desktop.Exit += (_, _) => Log.Info("Closed");
             window.Start();
+            _ = window.CheckUpdateAsync();
         }
         base.OnFrameworkInitializationCompleted();
     }

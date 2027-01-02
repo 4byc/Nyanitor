@@ -54,6 +54,14 @@ sealed class MainWindow : Window
         _ = ScanAsync();
     }
 
+    /// <summary>Asks GitHub for a newer version, unless that is turned off in Settings. It only tells.</summary>
+    public async Task CheckUpdateAsync()
+    {
+        if (!Prefs.Current.CheckUpdates || await Task.Run(LinuxUpdate.AskAsync) is not { } newer) return;
+        _s.Update = newer;
+        if (_page == "Overview") Redraw();
+    }
+
     // ---------------- Work in the background ----------------
 
     async Task LiveAsync()
@@ -286,6 +294,14 @@ sealed class MainWindow : Window
                 _ = ScanAsync(); // the results were written in the other language
             }));
 
+        var checks = new WrapPanel();
+        foreach (var (on, name) in new[] { (true, L.T("When Nyanitor opens", "Saat Nyanitor dibuka")), (false, L.T("Never", "Jangan")) })
+            checks.Children.Add(Choice(name, Ui.T(name, wrap: false), on == Prefs.Current.CheckUpdates, () =>
+            {
+                Prefs.Update(d => d with { CheckUpdates = on });
+                Redraw();
+            }));
+
         var note = Ui.T("", 12.5, Look.P.Muted);
         var buttons = new WrapPanel { Children =
         {
@@ -303,10 +319,12 @@ sealed class MainWindow : Window
         [
             Ui.Card(Ui.Stack(10, Ui.T(L.T("Theme", "Tema"), 15, bold: true), themes)),
             Ui.Card(Ui.Stack(10, Ui.T(L.T("Language", "Bahasa"), 15, bold: true), languages)),
+            Ui.Card(Ui.Stack(10, Ui.T(L.T("Check for a new version", "Cek versi baru"), 15, bold: true),
+                Ui.T(L.T("Asks github.com which version is the newest. It sends nothing about you or your PC, and installs nothing.", "Bertanya ke github.com versi mana yang terbaru. Tidak mengirim data tentang kamu atau PC-mu, dan tidak memasang apa pun."), 13, Look.P.Muted), checks)),
             Ui.Card(Ui.Stack(10, Ui.T(L.T("Report", "Laporan"), 15, bold: true),
                 Ui.T(L.T("One file to send to someone who helps you. It has no serial numbers, MAC addresses, user name or PC name.", "Satu file untuk dikirim ke orang yang membantumu. Tanpa nomor seri, alamat MAC, nama user, atau nama PC."), 13, Look.P.Muted), buttons, note)),
             Ui.Card(Ui.Stack(6, Ui.T($"{AppInfo.Name} {AppInfo.Version} {L.T("for Linux", "untuk Linux")}", 15, bold: true), Ui.T(AppInfo.Author, 13, Look.P.Muted),
-                Ui.T(L.T("An early version: it only reads, never changes your system, and never connects to the internet.", "Versi awal: hanya membaca, tidak pernah mengubah sistemmu, dan tidak pernah terhubung ke internet."), 13, Look.P.Muted),
+                Ui.T(L.T("An early version: it only reads and never changes your system. Its only internet connection is the check for a new version.", "Versi awal: hanya membaca dan tidak pernah mengubah sistemmu. Satu-satunya koneksi internetnya adalah cek versi baru."), 13, Look.P.Muted),
                 licenseButton, licenseText)),
         ];
     }

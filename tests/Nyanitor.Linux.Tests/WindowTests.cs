@@ -120,6 +120,21 @@ public sealed class WindowTests : IDisposable
     [Fact]
     public Task A_small_window_still_fits() => On(() => See(Sample(true, "id"), "id", "Classic", 640, All, "small"));
 
+    [Theory]
+    [InlineData("en", 1180, "Nyanitor 9.9.9 is available")]
+    [InlineData("id", 640, "Nyanitor 9.9.9 sudah tersedia")]
+    public Task A_new_version_is_shown_on_the_overview(string lang, double width, string text) => On(() =>
+    {
+        var s = Sample(true, lang);
+        See(s, lang, "Midnight", width, ["Overview"], "no-update-" + lang, (_, words) => Assert.DoesNotContain("9.9.9", words));
+        s.Update = new(new Version(9, 9, 9), "https://github.com/4byc/Nyanitor/releases/tag/v9.9.9");
+        See(s, lang, "Midnight", width, ["Overview", "Settings"], "update-" + lang, (page, words) =>
+        {
+            if (page == "Overview") Assert.Contains(text, words);
+            else Assert.Contains("github.com", words);
+        });
+    });
+
     [Fact]
     public Task An_empty_pc_opens_too() => On(() =>
     {

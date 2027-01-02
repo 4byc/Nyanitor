@@ -32,6 +32,7 @@ Nyanitor checks `https://api.github.com/repos/4byc/Nyanitor/releases/latest` whe
 3. On GitHub: **Releases → Draft a new release**.
    - Tag: `v` + the version, e.g. `v1.0.1` (Nyanitor reads `tag_name`; it must look like `v1.2.3`).
    - Attach `dist\Nyanitor-Setup.msi` and `dist\Nyanitor-portable.zip`.
+   - For Linux attach `Nyanitor-<version>-x86_64.AppImage` with exactly that kind of name: the Linux version reads its newest number from it, because the tag is the Windows version. Attach it to every release, also when only Windows changed.
    - Write the title and notes in English (Indonesian is only an in-app option).
    - Not a draft, not a pre-release (the API's "latest" skips both).
 4. Done. Everyone running an older Nyanitor sees "Nyanitor 1.0.1 is available" with a **Download** button that opens the release page.
