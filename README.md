@@ -6,6 +6,8 @@
 
 A small PC health checker for Windows. Temperatures, disk health, the Windows event log, drivers and blue screens are all checked in one place, and you get a plain answer: is my PC fine, and if not, what should I do first? Janitor Nya, cousin of Nya the NerdCat from [NyaLauncy](https://github.com/4byc/NyaLauncy), sweeps through your PC and tells you what she found.
 
+<p align="center"><img src="docs/screenshots/windows-overview.png" width="49%" alt="Overview: Nya with the verdict, temperatures, RAM, storage, logs, network and what to do first"> <img src="docs/screenshots/windows-charts.png" width="49%" alt="Live charts: temperature, load, clock, power, memory, fans, disk and network"></p>
+
 - **One answer first.** Nya with the verdict, live tiles around her, then the 3 things worth doing
 - **Know your PC, like CPU-Z and HWiNFO.** A box for every part (CPU, motherboard, RAM, GPU, each drive, network, Windows); open one for the full specs and every sensor with now / min / max / average
 - **Live charts** for CPU and GPU temperature, load and clocks, with 1, 5 or 30 minutes of history
